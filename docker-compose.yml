@@ -26,7 +26,7 @@ services:
     container_name: taskmanagement-pgadmin
     restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@taskmanagement.local
+      PGADMIN_DEFAULT_EMAIL: admin@taskmanagement.com
       PGADMIN_DEFAULT_PASSWORD: matkhau
     ports:
       - "5051:80"
