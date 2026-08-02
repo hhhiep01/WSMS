@@ -1,93 +1,145 @@
-﻿using Application.Interface;
-using Application.Request.User;
+using Application.Interface;
+using Application.Request.UserAccount;
 using Application.Response;
 using Application.Response.UserAccount;
 using AutoMapper;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Domain.Entity;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 namespace Application.Services
 {
     public class UserAccountService : IUserAccountService
     {
-        private IUnitOfWork _unitOfWork;
-        private IMapper _mapper;
-        private IClaimService _claim;
-        public UserAccountService(IUnitOfWork unitOfWork, IMapper mapper, IClaimService claim)
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
+
+        public UserAccountService(IUnitOfWork unitOfWork, IMapper mapper)
         {
-            _mapper = mapper;
             _unitOfWork = unitOfWork;
-            _claim = claim;
-        }
-        public async Task<ApiResponse> GetUserProfileAsync()
-        {
-            ApiResponse apiResponse = new ApiResponse();
-            try
-            {
-                var claim = _claim.GetUserClaim();
-                var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == claim.Id);
-                var userResponse = _mapper.Map<UserProfileResponse>(user);
-                return apiResponse.SetOk(userResponse);
-            }
-            catch (Exception ex)
-            {
-                return apiResponse.SetBadRequest(ex.Message);
-            }
-        }
-        public async Task<ApiResponse> UpdateUserProfileAsync(UpdateUserRequest updateUserRequest)
-        {
-            ApiResponse apiResponse = new ApiResponse();
-            try
-            {
-                var claim = _claim.GetUserClaim();
-                var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == claim.Id);
-                _mapper.Map(updateUserRequest, user);
-
-                user.FirstName = user.FirstName;
-                user.LastName = user.LastName;
-                user.PhoneNumber = user.PhoneNumber;
-                user.ImgUrl = user.ImgUrl;
-
-                await _unitOfWork.SaveChangeAsync();
-                return apiResponse.SetOk("Update Success");
-            }
-            catch (Exception ex)
-            {
-                return apiResponse.SetBadRequest(ex.Message);
-            }
-        }
-        public async Task<ApiResponse> GetAllAccountAsync()
-        {
-            ApiResponse apiResponse = new ApiResponse();
-            try
-            {
-                var user = await _unitOfWork.UserAccounts.GetAllAsync(null);
-                var userResponse = _mapper.Map<List<AccountResponse>>(user);
-                return apiResponse.SetOk(userResponse);
-            }
-            catch (Exception ex)
-            {
-                return apiResponse.SetBadRequest(ex.Message);
-            }
+            _mapper = mapper;
         }
 
-        public async Task<ApiResponse> GetAllStaffAccountAsync()
+        public async Task<ApiResponse> GetAllAsync()
         {
-            ApiResponse apiResponse = new ApiResponse();
-            try
-            {
-                var user = await _unitOfWork.UserAccounts.GetAllAsync(x=> x.Role.Id == 3);
-                var userResponse = _mapper.Map<List<AccountResponse>>(user);
-                return apiResponse.SetOk(userResponse);
-            }
-            catch (Exception ex)
-            {
-                return apiResponse.SetBadRequest(ex.Message);
-            }
+            var response = new ApiResponse();
+            var users = await _unitOfWork.UserAccounts.GetAllAsync(
+                null,
+                query => query.Include(x => x.Role));
+
+            return response.SetOk(_mapper.Map<IEnumerable<UserAccountResponse>>(users));
         }
 
+        public async Task<ApiResponse> GetByIdAsync(int id)
+        {
+            var response = new ApiResponse();
+            var user = await _unitOfWork.UserAccounts.GetAsync(
+                x => x.Id == id,
+                query => query.Include(x => x.Role));
+
+            return user == null
+                ? response.SetNotFound(message: "User not found")
+                : response.SetOk(_mapper.Map<UserAccountResponse>(user));
+        }
+
+        public async Task<ApiResponse> CreateAsync(CreateUserAccountRequest request)
+        {
+            var response = new ApiResponse();
+            if (string.IsNullOrWhiteSpace(request.Password))
+            {
+                return response.SetBadRequest(message: "Password is required");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Email))
+            {
+                var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == request.Email);
+                if (existingUser != null)
+                {
+                    return response.SetBadRequest(message: "Email already exists");
+                }
+            }
+
+            var roleCheck = await ValidateRoleAsync(request.RoleId);
+            if (roleCheck != null)
+            {
+                return roleCheck;
+            }
+
+            var user = _mapper.Map<UserAccount>(request);
+            CreatePasswordHash(request.Password, out var passwordHash, out var passwordSalt);
+            user.PasswordHash = passwordHash;
+            user.PasswordSalt = passwordSalt;
+
+            await _unitOfWork.UserAccounts.AddAsync(user);
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk(_mapper.Map<UserAccountResponse>(user));
+        }
+
+        public async Task<ApiResponse> UpdateAsync(int id, UpdateUserAccountRequest request)
+        {
+            var response = new ApiResponse();
+            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id);
+            if (user == null)
+            {
+                return response.SetNotFound(message: "User not found");
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Email) && request.Email != user.Email)
+            {
+                var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == request.Email);
+                if (existingUser != null)
+                {
+                    return response.SetBadRequest(message: "Email already exists");
+                }
+            }
+
+            var roleCheck = await ValidateRoleAsync(request.RoleId);
+            if (roleCheck != null)
+            {
+                return roleCheck;
+            }
+
+            _mapper.Map(request, user);
+            user.ModifiedDate = DateTime.UtcNow;
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk(_mapper.Map<UserAccountResponse>(user));
+        }
+
+        public async Task<ApiResponse> DeleteAsync(int id)
+        {
+            var response = new ApiResponse();
+            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id);
+            if (user == null)
+            {
+                return response.SetNotFound(message: "User not found");
+            }
+
+            await _unitOfWork.UserAccounts.RemoveByIdAsync(id);
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk();
+        }
+
+        private async Task<ApiResponse?> ValidateRoleAsync(int? roleId)
+        {
+            if (!roleId.HasValue)
+            {
+                return null;
+            }
+
+            var role = await _unitOfWork.Roles.GetAsync(x => x.Id == roleId.Value);
+            return role == null
+                ? new ApiResponse().SetBadRequest(message: "Role not found")
+                : null;
+        }
+
+        private static void CreatePasswordHash(string password, out byte[] passwordHash, out byte[] passwordSalt)
+        {
+            using var hmac = new HMACSHA512();
+            passwordSalt = hmac.Key;
+            passwordHash = hmac.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
+        }
     }
 }

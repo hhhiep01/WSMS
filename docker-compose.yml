@@ -1,38 +1,47 @@
-version: '3.9'
+name: taskmanagement
 
 services:
   postgres:
-    image: postgres
-    container_name: adn-postgres
+    image: postgres:16-alpine
+    container_name: taskmanagement-postgres
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: adn_user
+      POSTGRES_USER: app_user
       POSTGRES_PASSWORD: matkhau
-      POSTGRES_DB: adn_db
+      POSTGRES_DB: app_db
     ports:
-      - "5433:5432"  
+      - "5433:5432"
     volumes:
-      - adn_pgdata:/var/lib/postgresql/data
+      - taskmanagement_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d app_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
-      - adn-network
+      - taskmanagement-network
 
   pgadmin:
-    image: dpage/pgadmin4
-    container_name: adn-pgadmin
+    image: dpage/pgadmin4:latest
+    container_name: taskmanagement-pgadmin
+    restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@adn.com
+      PGADMIN_DEFAULT_EMAIL: admin@taskmanagement.local
       PGADMIN_DEFAULT_PASSWORD: matkhau
     ports:
-      - "5051:80" 
+      - "5051:80"
     volumes:
-      - adn_pgadmin_data:/var/lib/pgadmin
+      - taskmanagement_pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
-      - adn-network
+      - taskmanagement-network
 
 volumes:
-  adn_pgdata:
-    driver: local
-  adn_pgadmin_data:
-    driver: local
+  taskmanagement_pgdata:
+  taskmanagement_pgadmin_data:
 
 networks:
-  adn-network:
+  taskmanagement-network:
+    driver: bridge

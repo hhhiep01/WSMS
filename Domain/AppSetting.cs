@@ -1,63 +1,32 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace Domain
 {
     public class AppSetting
     {
-        public ConnectionStrings ConnectionStrings { get; set; }
-        public Logging Logging { get; set; }
-        public string AllowedHosts { get; set; }
-        public SecretToken SecretToken { get; set; }
-        public Authentication Authentication { get; set; }
-        public OAuth OAuth { get; set; }
+        public ConnectionStrings ConnectionStrings { get; set; } = new();
+        public Logging Logging { get; set; } = new();
+        public SecretToken SecretToken { get; set; } = new();
+        public string AllowedHosts { get; set; } = "*";
     }
+
     public class ConnectionStrings
     {
-        public string DefaultConnection { get; set; }
-        public string LocalDockerConnection { get; set; }
+        public string DefaultConnection { get; set; } = string.Empty;
+        public string LocalDockerConnection { get; set; } = string.Empty;
     }
 
     public class Logging
     {
-        public LogLevel LogLevel { get; set; }
+        public LogLevel LogLevel { get; set; } = new();
     }
 
     public class LogLevel
     {
-        public string Default { get; set; }
-        public string MicrosoftAspNetCore { get; set; }
+        public string Default { get; set; } = "Information";
+        public string MicrosoftAspNetCore { get; set; } = "Warning";
     }
 
     public class SecretToken
     {
-        public string Value { get; set; }
-    }
-
-    public class Authentication
-    {
-        public GoogleAuth Google { get; set; }
-        public FacebookAuth Facebook { get; set; }
-    }
-
-    public class GoogleAuth
-    {
-        public string ClientId { get; set; }
-        public string ClientSecret { get; set; }
-    }
-
-    public class FacebookAuth
-    {
-        public string AppId { get; set; }
-        public string AppSecret { get; set; }
-    }
-
-    public class OAuth
-    {
-        public string CallbackUrl { get; set; }
-        public string ClientRedirectUrl { get; set; }
+        public string Value { get; set; } = string.Empty;
     }
 }

@@ -24,7 +24,7 @@ namespace Infrastructure.Repositories
 
         public async Task<int> CountAsync() => await _db.CountAsync();
         public async Task<List<T>> GetAllAsync(System.Linq.Expressions.Expression<Func<T, bool>>? filter,
-                                               Func<IQueryable<T>, IIncludableQueryable<T, object>>? include = null,
+                                               Func<IQueryable<T>, IIncludableQueryable<T, object?>>? include = null,
                                                int pageIndex = 1,
                                                int pageSize = 5)
         {
@@ -66,7 +66,7 @@ namespace Infrastructure.Repositories
             return await _db.ToListAsync();
         }
 
-        public async Task<T> GetAsync(System.Linq.Expressions.Expression<Func<T, bool>> filter)
+        public async Task<T?> GetAsync(System.Linq.Expressions.Expression<Func<T, bool>> filter)
         {
 #nullable disable
             IQueryable<T> query = _db;
@@ -74,7 +74,7 @@ namespace Infrastructure.Repositories
 #nullable restore
         }
 
-        public async Task<T> GetAsync(System.Linq.Expressions.Expression<Func<T, bool>> filter, Func<IQueryable<T>, IIncludableQueryable<T, object>>? include = null)
+        public async Task<T?> GetAsync(System.Linq.Expressions.Expression<Func<T, bool>> filter, Func<IQueryable<T>, IIncludableQueryable<T, object?>>? include = null)
         {
 
             IQueryable<T> query = _db;

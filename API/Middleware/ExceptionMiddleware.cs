@@ -28,8 +28,10 @@ namespace API.Middleware
             catch (DbUpdateException ex)
             {
                 // Check if the exception message indicates a foreign key violation
-                if (ex.InnerException.Message.Contains("23503: insert or update on table") &&
-                    ex.InnerException.Message.Contains("violates foreign key constraint"))
+                var innerMessage = ex.InnerException?.Message ?? string.Empty;
+
+                if (innerMessage.Contains("23503: insert or update on table") &&
+                    innerMessage.Contains("violates foreign key constraint"))
                 {
                     // Handle the foreign key violation error
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -43,8 +45,8 @@ namespace API.Middleware
                     await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
                     _logger.LogError("Foreign key constraint violation: " + ex.Message);
                 }
-                else if (ex.InnerException.Message.Contains("23505") &&
-                    ex.InnerException.Message.Contains("already exists"))
+                else if (innerMessage.Contains("23505") &&
+                    innerMessage.Contains("already exists"))
                 {
                     // Handle the foreign key violation error
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -56,10 +58,10 @@ namespace API.Middleware
                         );
 
                     await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                    _logger.LogError("duplicate key value violates unique constraint: " + ex.Message + ex.InnerException.Message);
+                    _logger.LogError("duplicate key value violates unique constraint: " + ex.Message + innerMessage);
                 }
-                else if (ex.InnerException.Message.Contains("23503") &&
-                    ex.InnerException.Message.Contains("still referenced"))
+                else if (innerMessage.Contains("23503") &&
+                    innerMessage.Contains("still referenced"))
                 {
                     // Handle the foreign key violation error
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -67,11 +69,11 @@ namespace API.Middleware
                     ApiResponse apiResponse = new ApiResponse().SetApiResponse(
                         statusCode: HttpStatusCode.BadRequest,
                         isSuccess: false,
-                        message: ex.InnerException.Message
+                        message: innerMessage
                         );
 
                     await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                    _logger.LogError("duplicate key value violates unique constraint: " + ex.Message + ex.InnerException.Message);
+                    _logger.LogError("duplicate key value violates unique constraint: " + ex.Message + innerMessage);
                 }
                 else
                 {

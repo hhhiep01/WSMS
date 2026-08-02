@@ -1,6 +1,5 @@
-using Application.Response;
 using Application.Request.Role;
-using System.Threading.Tasks;
+using Application.Response;
 
 namespace Application.Interface
 {
@@ -8,8 +7,8 @@ namespace Application.Interface
     {
         Task<ApiResponse> GetAllAsync();
         Task<ApiResponse> GetByIdAsync(int id);
-        Task<ApiResponse> CreateAsync(RoleRequest request);
-        Task<ApiResponse> UpdateAsync(int id, RoleRequest request);
+        Task<ApiResponse> CreateAsync(CreateRoleRequest request);
+        Task<ApiResponse> UpdateAsync(int id, UpdateRoleRequest request);
         Task<ApiResponse> DeleteAsync(int id);
     }
-} 
+}

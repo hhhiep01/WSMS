@@ -1,6 +1,5 @@
-﻿using Application.Repository;
+using Application.Repository;
 using Domain.Entity;
-
 
 namespace Infrastructure.Repositories
 {

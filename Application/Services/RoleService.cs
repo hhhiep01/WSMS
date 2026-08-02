@@ -1,12 +1,9 @@
 using Application.Interface;
-using Application.Repository;
+using Application.Request.Role;
 using Application.Response;
 using Application.Response.Role;
-using Application.Request.Role;
 using AutoMapper;
 using Domain.Entity;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace Application.Services
 {
@@ -14,6 +11,7 @@ namespace Application.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
+
         public RoleService(IUnitOfWork unitOfWork, IMapper mapper)
         {
             _unitOfWork = unitOfWork;
@@ -22,96 +20,84 @@ namespace Application.Services
 
         public async Task<ApiResponse> GetAllAsync()
         {
-            ApiResponse response = new ApiResponse();
-            try
-            {
-                var roles = await _unitOfWork.Roles.GetAllAsync(null);
-                var result = _mapper.Map<IEnumerable<RoleResponse>>(roles);
-                return response.SetOk(result);
-            }
-            catch (Exception ex)
-            {
-                return response.SetBadRequest($"Error: {ex.Message}. Details: {ex.InnerException?.Message}");
-            }
+            var response = new ApiResponse();
+            var roles = await _unitOfWork.Roles.GetAllAsync(null);
+            return response.SetOk(_mapper.Map<IEnumerable<RoleResponse>>(roles));
         }
 
         public async Task<ApiResponse> GetByIdAsync(int id)
         {
-            ApiResponse response = new ApiResponse();
-            try
-            {
-                var role = await _unitOfWork.Roles.GetAsync(r => r.Id == id);
-                if (role == null) return response.SetNotFound("Role not found");
-                var result = _mapper.Map<RoleResponse>(role);
-                return response.SetOk(result);
-            }
-            catch (Exception ex)
-            {
-                return response.SetBadRequest($"Error: {ex.Message}. Details: {ex.InnerException?.Message}");
-            }
+            var response = new ApiResponse();
+            var role = await _unitOfWork.Roles.GetAsync(x => x.Id == id);
+
+            return role == null
+                ? response.SetNotFound(message: "Role not found")
+                : response.SetOk(_mapper.Map<RoleResponse>(role));
         }
 
-        public async Task<ApiResponse> CreateAsync(RoleRequest request)
+        public async Task<ApiResponse> CreateAsync(CreateRoleRequest request)
         {
-            ApiResponse response = new ApiResponse();
-            try
+            var response = new ApiResponse();
+            if (string.IsNullOrWhiteSpace(request.Name))
             {
-                var existed = await _unitOfWork.Roles.GetAsync(r => r.Name.ToLower() == request.Name.ToLower());
-                if (existed != null)
-                {
-                    return response.SetBadRequest("Role name already exists.");
-                }
-                var role = _mapper.Map<Role>(request);
-                await _unitOfWork.Roles.AddAsync(role);
-                await _unitOfWork.SaveChangeAsync();
-                var result = _mapper.Map<RoleResponse>(role);
-                return response.SetOk(result);
+                return response.SetBadRequest(message: "Role name is required");
             }
-            catch (Exception ex)
+
+            var roleName = request.Name.Trim();
+            var existingRole = await _unitOfWork.Roles.GetAsync(x => x.Name == roleName);
+            if (existingRole != null)
             {
-                return response.SetBadRequest($"Error: {ex.Message}. Details: {ex.InnerException?.Message}");
+                return response.SetBadRequest(message: "Role name already exists");
             }
+
+            var role = _mapper.Map<Role>(request);
+            await _unitOfWork.Roles.AddAsync(role);
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk(_mapper.Map<RoleResponse>(role));
         }
 
-        public async Task<ApiResponse> UpdateAsync(int id, RoleRequest request)
+        public async Task<ApiResponse> UpdateAsync(int id, UpdateRoleRequest request)
         {
-            ApiResponse response = new ApiResponse();
-            try
+            var response = new ApiResponse();
+            var role = await _unitOfWork.Roles.GetAsync(x => x.Id == id);
+            if (role == null)
             {
-                var existing = await _unitOfWork.Roles.GetAsync(r => r.Id == id);
-                if (existing == null) return response.SetNotFound("Role not found");
-                // Check duplicate name (except itself)
-                var existed = await _unitOfWork.Roles.GetAsync(r => r.Name.ToLower() == request.Name.ToLower() && r.Id != id);
-                if (existed != null)
-                {
-                    return response.SetBadRequest(null, "Role name already exists.");
-                }
-                _mapper.Map(request, existing);
-                await _unitOfWork.SaveChangeAsync();
-                var result = _mapper.Map<RoleResponse>(existing);
-                return response.SetOk(result);
+                return response.SetNotFound(message: "Role not found");
             }
-            catch (Exception ex)
+
+            if (string.IsNullOrWhiteSpace(request.Name))
             {
-                return response.SetBadRequest($"Error: {ex.Message}. Details: {ex.InnerException?.Message}");
+                return response.SetBadRequest(message: "Role name is required");
             }
+
+            var roleName = request.Name.Trim();
+            var existingRole = await _unitOfWork.Roles.GetAsync(x => x.Name == roleName && x.Id != id);
+            if (existingRole != null)
+            {
+                return response.SetBadRequest(message: "Role name already exists");
+            }
+
+            _mapper.Map(request, role);
+            role.ModifiedDate = DateTime.UtcNow;
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk(_mapper.Map<RoleResponse>(role));
         }
 
         public async Task<ApiResponse> DeleteAsync(int id)
         {
-            ApiResponse response = new ApiResponse();
-            try
+            var response = new ApiResponse();
+            var role = await _unitOfWork.Roles.GetAsync(x => x.Id == id);
+            if (role == null)
             {
-                var existing = await _unitOfWork.Roles.GetAsync(r => r.Id == id);
-                if (existing == null) return response.SetNotFound("Role not found");
-                await _unitOfWork.Roles.RemoveByIdAsync(id);
-                await _unitOfWork.SaveChangeAsync();
-                return response.SetOk();
+                return response.SetNotFound(message: "Role not found");
             }
-            catch (Exception ex)
-            {
-                return response.SetBadRequest($"Error: {ex.Message}. Details: {ex.InnerException?.Message}");
-            }
+
+            await _unitOfWork.Roles.RemoveByIdAsync(id);
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk();
         }
     }
-} 
+}

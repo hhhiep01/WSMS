@@ -1,10 +1,5 @@
-﻿using Application.Request.UserAccount;
+using Application.Request.UserAccount;
 using Application.Response;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Interface
 {
@@ -14,7 +9,5 @@ namespace Application.Interface
         Task<ApiResponse> LoginAsync(LoginRequest request);
         Task<ApiResponse> VerifyEmailAsync(int userId, string verificationCode);
         Task<ApiResponse> ResendVerificationCodeAsync(int userId);
-     
-        
     }
 }

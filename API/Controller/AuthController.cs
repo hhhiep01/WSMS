@@ -1,14 +1,6 @@
-﻿using Application.Interface;
+using Application.Interface;
 using Application.Request.UserAccount;
-using Application.Services;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.Google;
-using Microsoft.AspNetCore.Authentication.Facebook;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace API.Controller
 {
@@ -16,56 +8,39 @@ namespace API.Controller
     [ApiController]
     public class AuthController : ControllerBase
     {
-        public IAuthService _service;
-        private readonly IConfiguration _configuration;
-        public AuthController(IAuthService service, IConfiguration configuration)
+        private readonly IAuthService _service;
+
+        public AuthController(IAuthService service)
         {
             _service = service;
-            _configuration = configuration;
         }
 
         [HttpPost("register")]
-        public async Task<IActionResult> Register(UserRegisterRequest user)
+        public async Task<IActionResult> Register([FromBody] UserRegisterRequest user)
         {
-            if (!ModelState.IsValid)
-            {
-                var errors = ModelState.Values
-                    .SelectMany(v => v.Errors)
-                    .Select(e => e.ErrorMessage)
-                    .ToList();
-
-                return BadRequest(new
-                {
-                    statusCode = 400,
-                    isSuccess = false,
-                    errorMessage = string.Join("; ", errors),
-                    result = (object)null
-                });
-            }
             var result = await _service.RegisterAsync(user);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
         [HttpPost("login")]
-        public async Task<IActionResult> Login(LoginRequest user)
+        public async Task<IActionResult> Login([FromBody] LoginRequest user)
         {
             var result = await _service.LoginAsync(user);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
         [HttpPost("verification")]
-        public async Task<IActionResult> Verification(VerificationEmailRequest request)
+        public async Task<IActionResult> Verification([FromBody] VerificationEmailRequest request)
         {
             var result = await _service.VerifyEmailAsync(request.UserId, request.VerificationCode);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
         [HttpPost("resend-verification")]
-        public async Task<IActionResult> ResendVerification(int userId)
+        public async Task<IActionResult> ResendVerification([FromQuery] int userId)
         {
             var result = await _service.ResendVerificationCodeAsync(userId);
-            return Ok(result);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
-      
     }
 }

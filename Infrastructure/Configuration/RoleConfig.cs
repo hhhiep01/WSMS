@@ -8,15 +8,21 @@ namespace Infrastructure.Configuration
     {
         public void Configure(EntityTypeBuilder<Role> builder)
         {
-            builder.HasKey(r => r.Id);
-            builder.Property(r => r.Name)
-                   .IsRequired()
-                   .HasMaxLength(100);
-            builder.HasIndex(r => r.Name).IsUnique();
-            builder.HasMany(r => r.UserAccounts)
-                   .WithOne(u => u.Role)
-                   .HasForeignKey(u => u.RoleId)
-                   .OnDelete(DeleteBehavior.Restrict);
+            builder.ToTable("Roles");
+
+            builder.HasKey(x => x.Id);
+
+            builder.Property(x => x.Name)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            builder.HasIndex(x => x.Name)
+                .IsUnique();
+
+            builder.HasMany(x => x.UserAccounts)
+                .WithOne(x => x.Role)
+                .HasForeignKey(x => x.RoleId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
-} 
+}

@@ -8,21 +8,24 @@ namespace Infrastructure.Configuration
     {
         public void Configure(EntityTypeBuilder<UserAccount> builder)
         {
-            builder.HasOne(x => x.Role)
-                .WithMany(x => x.UserAccounts)
-                .HasForeignKey(x => x.RoleId)
-                .OnDelete(DeleteBehavior.Restrict);
+            builder.ToTable("Users");
 
-            builder.HasMany(x => x.TestOrders)
-                .WithOne(x => x.User)
-                .HasForeignKey(x => x.UserId)
-                .OnDelete(DeleteBehavior.Restrict);
+            builder.HasKey(x => x.Id);
 
-            builder.HasMany(x => x.AppointmentTestOrders)
-                .WithOne(x => x.AppointmentStaff)
-                .HasForeignKey(x => x.AppointmentStaffId)
-                .OnDelete(DeleteBehavior.Restrict);
+            builder.Property(x => x.Email)
+                .HasMaxLength(255);
+
+            builder.HasIndex(x => x.Email)
+                .IsUnique();
+
+            builder.Property(x => x.FirstName)
+                .HasMaxLength(100);
+
+            builder.Property(x => x.LastName)
+                .HasMaxLength(100);
+
+            builder.Property(x => x.PhoneNumber)
+                .HasMaxLength(20);
         }
-
     }
-} 
+}

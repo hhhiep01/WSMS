@@ -1,7 +1,5 @@
-﻿using Application.Interface;
-using Application.Request.User;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
+using Application.Interface;
+using Application.Request.UserAccount;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controller
@@ -10,38 +8,46 @@ namespace API.Controller
     [ApiController]
     public class UserAccountController : ControllerBase
     {
-        public IUserAccountService _service;
+        private readonly IUserAccountService _service;
+
         public UserAccountController(IUserAccountService service)
         {
             _service = service;
         }
-        [Authorize]
-        [HttpGet("GetUserProfile")]
-        public async Task<IActionResult> GetUserProfileAsync()
+
+        [HttpGet]
+        public async Task<IActionResult> GetAll()
         {
-            var resposne = await _service.GetUserProfileAsync();
-            return resposne.IsSuccess ? Ok(resposne) : BadRequest(resposne);
-        }
-        [Authorize]
-        [HttpPut("UpdateUserProfile")]
-        public async Task<IActionResult> UpdateUserProfileAsync(UpdateUserRequest updateUserRequest)
-        {
-            var result = await _service.UpdateUserProfileAsync(updateUserRequest);
+            var result = await _service.GetAllAsync();
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
-        [Authorize]
-        [HttpGet("GetAllAccountAsync")]
-        public async Task<IActionResult> GetAllAccountAsync()
+
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetById(int id)
         {
-            var resposne = await _service.GetAllStaffAccountAsync();
-            return resposne.IsSuccess ? Ok(resposne) : BadRequest(resposne);
+            var result = await _service.GetByIdAsync(id);
+            return result.IsSuccess ? Ok(result) : NotFound(result);
         }
-        [Authorize]
-        [HttpGet("GetAllStaffAccountAsync")]
-        public async Task<IActionResult> GetAllStaffAccountAsync()
+
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CreateUserAccountRequest request)
         {
-            var resposne = await _service.GetAllStaffAccountAsync();
-            return resposne.IsSuccess ? Ok(resposne) : BadRequest(resposne);
+            var result = await _service.CreateAsync(request);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Update(int id, [FromBody] UpdateUserAccountRequest request)
+        {
+            var result = await _service.UpdateAsync(id, request);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var result = await _service.DeleteAsync(id);
+            return result.IsSuccess ? Ok(result) : NotFound(result);
         }
     }
 }
