@@ -30,7 +30,7 @@ namespace Application.Services
             return response.SetOk(_mapper.Map<IEnumerable<UserAccountResponse>>(users));
         }
 
-        public async Task<ApiResponse> GetByIdAsync(int id)
+        public async Task<ApiResponse> GetByIdAsync(Guid id)
         {
             var response = new ApiResponse();
             var user = await _unitOfWork.UserAccounts.GetAsync(
@@ -73,10 +73,10 @@ namespace Application.Services
             await _unitOfWork.UserAccounts.AddAsync(user);
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk(_mapper.Map<UserAccountResponse>(user));
+            return response.SetOk("Create user account successfully");
         }
 
-        public async Task<ApiResponse> UpdateAsync(int id, UpdateUserAccountRequest request)
+        public async Task<ApiResponse> UpdateAsync(Guid id, UpdateUserAccountRequest request)
         {
             var response = new ApiResponse();
             var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id);
@@ -104,10 +104,10 @@ namespace Application.Services
             user.ModifiedDate = DateTime.UtcNow;
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk(_mapper.Map<UserAccountResponse>(user));
+            return response.SetOk("Update user account successfully");
         }
 
-        public async Task<ApiResponse> DeleteAsync(int id)
+        public async Task<ApiResponse> DeleteAsync(Guid id)
         {
             var response = new ApiResponse();
             var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id);
@@ -119,10 +119,10 @@ namespace Application.Services
             await _unitOfWork.UserAccounts.RemoveByIdAsync(id);
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk();
+            return response.SetOk("Delete user account successfully");
         }
 
-        private async Task<ApiResponse?> ValidateRoleAsync(int? roleId)
+        private async Task<ApiResponse?> ValidateRoleAsync(Guid? roleId)
         {
             if (!roleId.HasValue)
             {

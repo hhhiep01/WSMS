@@ -37,7 +37,7 @@ namespace API.Controller
         }
 
         [HttpPost("resend-verification")]
-        public async Task<IActionResult> ResendVerification([FromQuery] int userId)
+        public async Task<IActionResult> ResendVerification([FromQuery] Guid userId)
         {
             var result = await _service.ResendVerificationCodeAsync(userId);
             return result.IsSuccess ? Ok(result) : BadRequest(result);

@@ -7,7 +7,7 @@ namespace Application.Interface
     {
         Task<ApiResponse> RegisterAsync(UserRegisterRequest userRequest);
         Task<ApiResponse> LoginAsync(LoginRequest request);
-        Task<ApiResponse> VerifyEmailAsync(int userId, string verificationCode);
-        Task<ApiResponse> ResendVerificationCodeAsync(int userId);
+        Task<ApiResponse> VerifyEmailAsync(Guid userId, string verificationCode);
+        Task<ApiResponse> ResendVerificationCodeAsync(Guid userId);
     }
 }

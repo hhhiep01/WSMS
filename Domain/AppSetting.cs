@@ -12,6 +12,7 @@ namespace Domain
     {
         public string DefaultConnection { get; set; } = string.Empty;
         public string LocalDockerConnection { get; set; } = string.Empty;
+        public string DockerConnection { get; set; } = string.Empty;
     }
 
     public class Logging

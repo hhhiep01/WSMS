@@ -2,7 +2,8 @@ namespace Application.Response.Role
 {
     public class RoleResponse
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
+        public string Code { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public DateTime? CreatedDate { get; set; }
         public DateTime? ModifiedDate { get; set; }
@@ -12,6 +13,7 @@ namespace Application.Response.Role
             return new RoleResponse
             {
                 Id = role.Id,
+                Code = role.Code,
                 Name = role.Name,
                 CreatedDate = role.CreatedDate,
                 ModifiedDate = role.ModifiedDate

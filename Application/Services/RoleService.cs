@@ -25,7 +25,7 @@ namespace Application.Services
             return response.SetOk(_mapper.Map<IEnumerable<RoleResponse>>(roles));
         }
 
-        public async Task<ApiResponse> GetByIdAsync(int id)
+        public async Task<ApiResponse> GetByIdAsync(Guid id)
         {
             var response = new ApiResponse();
             var role = await _unitOfWork.Roles.GetAsync(x => x.Id == id);
@@ -43,21 +43,29 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Role name is required");
             }
 
+            if (string.IsNullOrWhiteSpace(request.Code))
+            {
+                return response.SetBadRequest(message: "Role code is required");
+            }
+
+            var roleCode = request.Code.Trim();
             var roleName = request.Name.Trim();
-            var existingRole = await _unitOfWork.Roles.GetAsync(x => x.Name == roleName);
+            var existingRole = await _unitOfWork.Roles.GetAsync(x => x.Name == roleName || x.Code == roleCode);
             if (existingRole != null)
             {
-                return response.SetBadRequest(message: "Role name already exists");
+                return response.SetBadRequest(message: existingRole.Code == roleCode
+                    ? "Role code already exists"
+                    : "Role name already exists");
             }
 
             var role = _mapper.Map<Role>(request);
             await _unitOfWork.Roles.AddAsync(role);
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk(_mapper.Map<RoleResponse>(role));
+            return response.SetOk("Create role successfully");
         }
 
-        public async Task<ApiResponse> UpdateAsync(int id, UpdateRoleRequest request)
+        public async Task<ApiResponse> UpdateAsync(Guid id, UpdateRoleRequest request)
         {
             var response = new ApiResponse();
             var role = await _unitOfWork.Roles.GetAsync(x => x.Id == id);
@@ -71,21 +79,29 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Role name is required");
             }
 
+            if (string.IsNullOrWhiteSpace(request.Code))
+            {
+                return response.SetBadRequest(message: "Role code is required");
+            }
+
+            var roleCode = request.Code.Trim();
             var roleName = request.Name.Trim();
-            var existingRole = await _unitOfWork.Roles.GetAsync(x => x.Name == roleName && x.Id != id);
+            var existingRole = await _unitOfWork.Roles.GetAsync(x => (x.Name == roleName || x.Code == roleCode) && x.Id != id);
             if (existingRole != null)
             {
-                return response.SetBadRequest(message: "Role name already exists");
+                return response.SetBadRequest(message: existingRole.Code == roleCode
+                    ? "Role code already exists"
+                    : "Role name already exists");
             }
 
             _mapper.Map(request, role);
             role.ModifiedDate = DateTime.UtcNow;
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk(_mapper.Map<RoleResponse>(role));
+            return response.SetOk("Update role successfully");
         }
 
-        public async Task<ApiResponse> DeleteAsync(int id)
+        public async Task<ApiResponse> DeleteAsync(Guid id)
         {
             var response = new ApiResponse();
             var role = await _unitOfWork.Roles.GetAsync(x => x.Id == id);
@@ -97,7 +113,7 @@ namespace Application.Services
             await _unitOfWork.Roles.RemoveByIdAsync(id);
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk();
+            return response.SetOk("Delete role successfully");
         }
     }
 }

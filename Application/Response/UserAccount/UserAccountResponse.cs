@@ -2,14 +2,10 @@ namespace Application.Response.UserAccount
 {
     public class UserAccountResponse
     {
-        public int Id { get; set; }
-        public string? FirstName { get; set; }
-        public string? LastName { get; set; }
+        public Guid Id { get; set; }
+        public string? FullName { get; set; }
         public string? Email { get; set; }
-        public string? PhoneNumber { get; set; }
-        public bool IsEmailVerified { get; set; }
-        public string? ImgUrl { get; set; }
-        public int? RoleId { get; set; }
+        public Guid? RoleId { get; set; }
         public string? RoleName { get; set; }
         public DateTime? CreatedDate { get; set; }
         public DateTime? ModifiedDate { get; set; }
@@ -19,12 +15,8 @@ namespace Application.Response.UserAccount
             return new UserAccountResponse
             {
                 Id = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
+                FullName = user.FullName,
                 Email = user.Email,
-                PhoneNumber = user.PhoneNumber,
-                IsEmailVerified = user.IsEmailVerified,
-                ImgUrl = user.ImgUrl,
                 RoleId = user.RoleId,
                 RoleName = user.Role?.Name,
                 CreatedDate = user.CreatedDate,

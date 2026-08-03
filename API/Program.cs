@@ -30,9 +30,12 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 
 builder.Services.AddFluentValidationAutoValidation();
 
+var dbConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    options.UseNpgsql(configuration!.ConnectionStrings.DefaultConnection);
+    options.UseNpgsql(dbConnectionString);
     options.ConfigureWarnings(warnings =>
         warnings.Ignore(CoreEventId.NavigationBaseIncludeIgnored));
 });

@@ -6,9 +6,9 @@ namespace Application.Interface
     public interface IUserAccountService
     {
         Task<ApiResponse> GetAllAsync();
-        Task<ApiResponse> GetByIdAsync(int id);
+        Task<ApiResponse> GetByIdAsync(Guid id);
         Task<ApiResponse> CreateAsync(CreateUserAccountRequest request);
-        Task<ApiResponse> UpdateAsync(int id, UpdateUserAccountRequest request);
-        Task<ApiResponse> DeleteAsync(int id);
+        Task<ApiResponse> UpdateAsync(Guid id, UpdateUserAccountRequest request);
+        Task<ApiResponse> DeleteAsync(Guid id);
     }
 }

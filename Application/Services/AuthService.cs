@@ -53,10 +53,8 @@ namespace Application.Services
                 PasswordHash = passwordHash,
                 PasswordSalt = passwordSalt,
                 Email = userRequest.Email,
-                FirstName = userRequest.FirstName,
-                LastName = userRequest.LastName,
-                RoleId = userRequest.RoleId,
-                IsEmailVerified = false
+                FullName = userRequest.FullName,
+                RoleId = userRequest.RoleId
             };
 
             await _unitOfWork.UserAccounts.AddAsync(user);
@@ -93,15 +91,10 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Email or password is wrong");
             }
 
-            if (!account.IsEmailVerified)
-            {
-                return response.SetBadRequest(message: "Please verify your email");
-            }
-
             return response.SetOk(CreateToken(account));
         }
 
-        public async Task<ApiResponse> VerifyEmailAsync(int userId, string verificationCode)
+        public async Task<ApiResponse> VerifyEmailAsync(Guid userId, string verificationCode)
         {
             var response = new ApiResponse();
             var verificationRecord = await _unitOfWork.EmailVerifications.GetAsync(
@@ -124,24 +117,18 @@ namespace Application.Services
             }
 
             verificationRecord.IsUsed = true;
-            user.IsEmailVerified = true;
             await _unitOfWork.SaveChangeAsync();
 
             return response.SetOk("Email verified successfully");
         }
 
-        public async Task<ApiResponse> ResendVerificationCodeAsync(int userId)
+        public async Task<ApiResponse> ResendVerificationCodeAsync(Guid userId)
         {
             var response = new ApiResponse();
             var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == userId);
             if (user == null)
             {
                 return response.SetBadRequest(message: "User not found");
-            }
-
-            if (user.IsEmailVerified)
-            {
-                return response.SetBadRequest(message: "Email is already verified");
             }
 
             var oldCodes = await _unitOfWork.EmailVerifications.GetAllAsync(x => x.UserId == userId && !x.IsUsed);
@@ -169,7 +156,7 @@ namespace Application.Services
 
         private string CreateToken(UserAccount user)
         {
-            var fullName = $"{user.FirstName} {user.LastName}".Trim();
+            var fullName = user.FullName ?? string.Empty;
             List<Claim> claims =
             [
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
