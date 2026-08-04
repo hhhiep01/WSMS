@@ -14,5 +14,6 @@ namespace Domain.Entity
 
         // Navigation Properties
         public Guid OrganizationId { get; set; }
+        public List<WorkTask> Tasks { get; set; } = [];
     }
 }

@@ -1,17 +1,20 @@
 using Application.Request.EvaluationPeriod;
 using Application.Request.Role;
 using Application.Request.Organization;
+using Application.Request.Task;
 using Application.Request.UserAccount;
 using Application.Request.WorkCategory;
 using Application.Request.WorkTemplate;
 using Application.Response.EvaluationPeriod;
 using Application.Response.Role;
 using Application.Response.Organization;
+using Application.Response.Task;
 using Application.Response.UserAccount;
 using Application.Response.WorkCategory;
 using Application.Response.WorkTemplate;
 using AutoMapper;
 using Domain.Entity;
+using Domain.Enums;
 
 namespace Application.MyMapper
 {
@@ -149,6 +152,38 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.Role, opt => opt.Ignore())
                 .ForMember(dest => dest.Organization, opt => opt.Ignore())
                 .ForMember(dest => dest.EmailVerifications, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
+
+            CreateMap<WorkTask, TaskResponse>()
+                .ForMember(dest => dest.WorkType, opt => opt.MapFrom(src => src.WorkType.ToString()))
+                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()));
+            CreateMap<CreateTaskRequest, WorkTask>()
+                .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
+                .ForMember(dest => dest.WorkType, opt => opt.MapFrom(src => Enum.Parse<WorkType>(src.WorkType.Trim(), true)))
+                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => Enum.Parse<WorkTaskStatus>(src.Status.Trim(), true)))
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.Period, opt => opt.Ignore())
+                .ForMember(dest => dest.WorkTemplate, opt => opt.Ignore())
+                .ForMember(dest => dest.Assigner, opt => opt.Ignore())
+                .ForMember(dest => dest.Assignee, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
+            CreateMap<UpdateTaskRequest, WorkTask>()
+                .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
+                .ForMember(dest => dest.WorkType, opt => opt.MapFrom(src => Enum.Parse<WorkType>(src.WorkType.Trim(), true)))
+                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => Enum.Parse<WorkTaskStatus>(src.Status.Trim(), true)))
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.Period, opt => opt.Ignore())
+                .ForMember(dest => dest.WorkTemplate, opt => opt.Ignore())
+                .ForMember(dest => dest.Assigner, opt => opt.Ignore())
+                .ForMember(dest => dest.Assignee, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())

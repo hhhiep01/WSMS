@@ -16,6 +16,7 @@ namespace Infrastructure
         public DbSet<EvaluationPeriod> EvaluationPeriods { get; set; }
         public DbSet<WorkCategory> WorkCategories { get; set; }
         public DbSet<WorkTemplate> WorkTemplates { get; set; }
+        public DbSet<WorkTask> Tasks { get; set; }
         public DbSet<EmailVerification> EmailVerifications { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -27,6 +28,7 @@ namespace Infrastructure
             modelBuilder.ApplyConfiguration(new EvaluationPeriodConfig());
             modelBuilder.ApplyConfiguration(new WorkCategoryConfig());
             modelBuilder.ApplyConfiguration(new WorkTemplateConfig());
+            modelBuilder.ApplyConfiguration(new WorkTaskConfig());
             modelBuilder.ApplyConfiguration(new EmailVerificationConfig());
         }
     }

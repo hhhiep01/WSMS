@@ -87,6 +87,7 @@ builder.Services.AddScoped<IOrganizationService, OrganizationService>();
 builder.Services.AddScoped<IEvaluationPeriodService, EvaluationPeriodService>();
 builder.Services.AddScoped<IWorkCategoryService, WorkCategoryService>();
 builder.Services.AddScoped<IWorkTemplateService, WorkTemplateService>();
+builder.Services.AddScoped<ITaskService, TaskService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

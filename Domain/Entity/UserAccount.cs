@@ -12,5 +12,7 @@ namespace Domain.Entity
         public Role? Role { get; set; }
         public Organization? Organization { get; set; }
         public List<EmailVerification> EmailVerifications { get; set; } = [];
+        public List<WorkTask> AssignedTasks { get; set; } = [];
+        public List<WorkTask> ReceivedTasks { get; set; } = [];
     }
 }

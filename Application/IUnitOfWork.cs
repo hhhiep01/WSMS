@@ -10,6 +10,7 @@ namespace Application
         IEvaluationPeriodRepository EvaluationPeriods { get; }
         IWorkCategoryRepository WorkCategories { get; }
         IWorkTemplateRepository WorkTemplates { get; }
+        IWorkTaskRepository WorkTasks { get; }
         IEmailVerificationRepository EmailVerifications { get; }
 
         Task SaveChangeAsync();

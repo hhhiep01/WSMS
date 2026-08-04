@@ -13,5 +13,6 @@ namespace Domain.Entity
         public string? EvidenceRequirement { get; set; }
         public bool IsActive { get; set; } = true;
         public WorkCategory WorkCategory { get; set; } = null!;
+        public List<WorkTask> Tasks { get; set; } = [];
     }
 }

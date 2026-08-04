@@ -13,6 +13,7 @@ namespace Infrastructure
         public IEvaluationPeriodRepository EvaluationPeriods { get; }
         public IWorkCategoryRepository WorkCategories { get; }
         public IWorkTemplateRepository WorkTemplates { get; }
+        public IWorkTaskRepository WorkTasks { get; }
         public IEmailVerificationRepository EmailVerifications { get; }
 
         public UnitOfWork(AppDbContext context)
@@ -24,6 +25,7 @@ namespace Infrastructure
             EvaluationPeriods = new EvaluationPeriodRepository(context);
             WorkCategories = new WorkCategoryRepository(context);
             WorkTemplates = new WorkTemplateRepository(context);
+            WorkTasks = new WorkTaskRepository(context);
             EmailVerifications = new EmailVerificationRepository(context);
         }
 
