@@ -1,4 +1,5 @@
 using Application.Interface;
+using Application.Common;
 using Application.Request.Role;
 using Application.Response;
 using Application.Response.Role;
@@ -95,7 +96,7 @@ namespace Application.Services
             }
 
             _mapper.Map(request, role);
-            role.ModifiedDate = DateTime.UtcNow;
+            role.ModifiedDate = VietnamTime.Now;
             await _unitOfWork.SaveChangeAsync();
 
             return response.SetOk("Update role successfully");

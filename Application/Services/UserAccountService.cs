@@ -1,4 +1,5 @@
 using Application.Interface;
+using Application.Common;
 using Application.Request.UserAccount;
 using Application.Response;
 using Application.Response.UserAccount;
@@ -13,11 +14,13 @@ namespace Application.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
+        private readonly IClaimService _claimService;
 
-        public UserAccountService(IUnitOfWork unitOfWork, IMapper mapper)
+        public UserAccountService(IUnitOfWork unitOfWork, IMapper mapper, IClaimService claimService)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
+            _claimService = claimService;
         }
 
         public async Task<ApiResponse> GetAllAsync()
@@ -25,7 +28,8 @@ namespace Application.Services
             var response = new ApiResponse();
             var users = await _unitOfWork.UserAccounts.GetAllAsync(
                 null,
-                query => query.Include(x => x.Role));
+                query => query.Include(x => x.Role)
+                    .Include(x => x.Organization));
 
             return response.SetOk(_mapper.Map<IEnumerable<UserAccountResponse>>(users));
         }
@@ -35,7 +39,8 @@ namespace Application.Services
             var response = new ApiResponse();
             var user = await _unitOfWork.UserAccounts.GetAsync(
                 x => x.Id == id,
-                query => query.Include(x => x.Role));
+                query => query.Include(x => x.Role)
+                    .Include(x => x.Organization));
 
             return user == null
                 ? response.SetNotFound(message: "User not found")
@@ -45,6 +50,21 @@ namespace Application.Services
         public async Task<ApiResponse> CreateAsync(CreateUserAccountRequest request)
         {
             var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetBadRequest(message: "You don't have permission to create account");
+            }
+
+            if (!IsAllowedToCreateAccount(claim.Role))
+            {
+                return response.SetBadRequest(message: "You don't have permission to create account");
+            }
+
             if (string.IsNullOrWhiteSpace(request.Password))
             {
                 return response.SetBadRequest(message: "Password is required");
@@ -63,6 +83,12 @@ namespace Application.Services
             if (roleCheck != null)
             {
                 return roleCheck;
+            }
+
+            var organizationCheck = await ValidateOrganizationAsync(request.OrganizationId);
+            if (organizationCheck != null)
+            {
+                return organizationCheck;
             }
 
             var user = _mapper.Map<UserAccount>(request);
@@ -100,8 +126,14 @@ namespace Application.Services
                 return roleCheck;
             }
 
+            var organizationCheck = await ValidateOrganizationAsync(request.OrganizationId);
+            if (organizationCheck != null)
+            {
+                return organizationCheck;
+            }
+
             _mapper.Map(request, user);
-            user.ModifiedDate = DateTime.UtcNow;
+            user.ModifiedDate = VietnamTime.Now;
             await _unitOfWork.SaveChangeAsync();
 
             return response.SetOk("Update user account successfully");
@@ -133,6 +165,25 @@ namespace Application.Services
             return role == null
                 ? new ApiResponse().SetBadRequest(message: "Role not found")
                 : null;
+        }
+
+        private async Task<ApiResponse?> ValidateOrganizationAsync(Guid? organizationId)
+        {
+            if (!organizationId.HasValue)
+            {
+                return null;
+            }
+
+            var organization = await _unitOfWork.Organizations.GetAsync(x => x.Id == organizationId.Value);
+            return organization == null
+                ? new ApiResponse().SetBadRequest(message: "Organization not found")
+                : null;
+        }
+
+        private static bool IsAllowedToCreateAccount(string? role)
+        {
+            return string.Equals(role, "ADMIN", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(role, "TP", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void CreatePasswordHash(string password, out byte[] passwordHash, out byte[] passwordSalt)

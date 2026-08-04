@@ -8,7 +8,9 @@ namespace Domain.Entity
         public string? FullName { get; set; }
         public string? Email { get; set; }
         public Guid? RoleId { get; set; }
+        public Guid? OrganizationId { get; set; }
         public Role? Role { get; set; }
+        public Organization? Organization { get; set; }
         public List<EmailVerification> EmailVerifications { get; set; } = [];
     }
 }

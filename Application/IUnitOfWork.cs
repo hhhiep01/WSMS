@@ -6,6 +6,10 @@ namespace Application
     {
         IUserAccountRepository UserAccounts { get; }
         IRoleRepository Roles { get; }
+        IOrganizationRepository Organizations { get; }
+        IEvaluationPeriodRepository EvaluationPeriods { get; }
+        IWorkCategoryRepository WorkCategories { get; }
+        IWorkTemplateRepository WorkTemplates { get; }
         IEmailVerificationRepository EmailVerifications { get; }
 
         Task SaveChangeAsync();

@@ -1,3 +1,6 @@
+using Application.Response.Organization;
+using Application.Response.Role;
+
 namespace Application.Response.UserAccount
 {
     public class UserAccountResponse
@@ -5,8 +8,8 @@ namespace Application.Response.UserAccount
         public Guid Id { get; set; }
         public string? FullName { get; set; }
         public string? Email { get; set; }
-        public Guid? RoleId { get; set; }
-        public string? RoleName { get; set; }
+        public RoleResponse? Role { get; set; }
+        public OrganizationResponse? Organization { get; set; }
         public DateTime? CreatedDate { get; set; }
         public DateTime? ModifiedDate { get; set; }
 
@@ -17,8 +20,8 @@ namespace Application.Response.UserAccount
                 Id = user.Id,
                 FullName = user.FullName,
                 Email = user.Email,
-                RoleId = user.RoleId,
-                RoleName = user.Role?.Name,
+                Role = user.Role == null ? null : RoleResponse.FromEntity(user.Role),
+                Organization = user.Organization == null ? null : OrganizationResponse.FromEntity(user.Organization),
                 CreatedDate = user.CreatedDate,
                 ModifiedDate = user.ModifiedDate
             };

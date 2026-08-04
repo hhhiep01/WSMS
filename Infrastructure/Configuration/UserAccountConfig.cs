@@ -21,6 +21,8 @@ namespace Infrastructure.Configuration
             builder.Property(x => x.FullName)
                 .HasMaxLength(100);
 
+            builder.Property(x => x.OrganizationId)
+                .HasColumnName("organization_id");
         }
     }
 }

@@ -9,6 +9,10 @@ namespace Infrastructure
         private readonly AppDbContext _context;
         public IUserAccountRepository UserAccounts { get; }
         public IRoleRepository Roles { get; }
+        public IOrganizationRepository Organizations { get; }
+        public IEvaluationPeriodRepository EvaluationPeriods { get; }
+        public IWorkCategoryRepository WorkCategories { get; }
+        public IWorkTemplateRepository WorkTemplates { get; }
         public IEmailVerificationRepository EmailVerifications { get; }
 
         public UnitOfWork(AppDbContext context)
@@ -16,6 +20,10 @@ namespace Infrastructure
             _context = context;
             UserAccounts = new UserAccountRepository(context);
             Roles = new RoleRepository(context);
+            Organizations = new OrganizationRepository(context);
+            EvaluationPeriods = new EvaluationPeriodRepository(context);
+            WorkCategories = new WorkCategoryRepository(context);
+            WorkTemplates = new WorkTemplateRepository(context);
             EmailVerifications = new EmailVerificationRepository(context);
         }
 

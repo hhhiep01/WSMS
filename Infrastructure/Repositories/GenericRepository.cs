@@ -19,6 +19,11 @@ namespace Infrastructure.Repositories
         }
         public async Task AddAsync(T entity)
         {
+            if (entity is Domain.Entity.Base baseEntity && !baseEntity.CreatedDate.HasValue)
+            {
+                baseEntity.CreatedDate = Application.Common.VietnamTime.Now;
+            }
+
             await _db.AddAsync(entity);
         }
 

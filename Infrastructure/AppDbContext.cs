@@ -12,6 +12,10 @@ namespace Infrastructure
 
         public DbSet<UserAccount> Users { get; set; }
         public DbSet<Role> Roles { get; set; }
+        public DbSet<Organization> Organizations { get; set; }
+        public DbSet<EvaluationPeriod> EvaluationPeriods { get; set; }
+        public DbSet<WorkCategory> WorkCategories { get; set; }
+        public DbSet<WorkTemplate> WorkTemplates { get; set; }
         public DbSet<EmailVerification> EmailVerifications { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -19,6 +23,10 @@ namespace Infrastructure
             base.OnModelCreating(modelBuilder);
             modelBuilder.ApplyConfiguration(new UserAccountConfig());
             modelBuilder.ApplyConfiguration(new RoleConfig());
+            modelBuilder.ApplyConfiguration(new OrganizationConfig());
+            modelBuilder.ApplyConfiguration(new EvaluationPeriodConfig());
+            modelBuilder.ApplyConfiguration(new WorkCategoryConfig());
+            modelBuilder.ApplyConfiguration(new WorkTemplateConfig());
             modelBuilder.ApplyConfiguration(new EmailVerificationConfig());
         }
     }

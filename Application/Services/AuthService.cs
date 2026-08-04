@@ -1,4 +1,5 @@
 using Application.Interface;
+using Application.Common;
 using Application.Request.UserAccount;
 using Application.Response;
 using Domain;
@@ -65,7 +66,7 @@ namespace Application.Services
             {
                 UserId = user.Id,
                 VerificationCode = verificationCode,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                ExpiresAt = VietnamTime.Now.AddMinutes(30),
                 IsUsed = false
             };
 
@@ -105,7 +106,7 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Invalid or expired verification code");
             }
 
-            if (verificationRecord.ExpiresAt < DateTime.UtcNow)
+            if (verificationRecord.ExpiresAt < VietnamTime.Now)
             {
                 return response.SetBadRequest(message: "The verification code has expired");
             }
@@ -142,7 +143,7 @@ namespace Application.Services
             {
                 UserId = userId,
                 VerificationCode = newCode,
-                ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+                ExpiresAt = VietnamTime.Now.AddMinutes(30),
                 IsUsed = false
             });
             await _unitOfWork.SaveChangeAsync();
@@ -160,8 +161,8 @@ namespace Application.Services
             List<Claim> claims =
             [
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim("Role", user.Role?.Name ?? string.Empty),
-                new Claim(ClaimTypes.Role, user.Role?.Name ?? string.Empty),
+                new Claim("Role", user.Role?.Code ?? string.Empty),
+                new Claim(ClaimTypes.Role, user.Role?.Code ?? string.Empty),
                 new Claim("Email", user.Email ?? string.Empty),
                 new Claim("UserId", user.Id.ToString()),
                 new Claim("FullName", fullName),

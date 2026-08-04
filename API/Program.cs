@@ -80,8 +80,13 @@ builder.Services.AddSingleton(provider =>
     return mapperConfiguration.CreateMapper();
 });
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IClaimService, ClaimService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
+builder.Services.AddScoped<IOrganizationService, OrganizationService>();
+builder.Services.AddScoped<IEvaluationPeriodService, EvaluationPeriodService>();
+builder.Services.AddScoped<IWorkCategoryService, WorkCategoryService>();
+builder.Services.AddScoped<IWorkTemplateService, WorkTemplateService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -150,7 +155,9 @@ public class DateTimeConverterWithVietnamTimeZone : JsonConverter<DateTime>
 
     public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options)
     {
-        var vietnamTime = TimeZoneInfo.ConvertTimeFromUtc(value.ToUniversalTime(), VietnamTimeZone);
+        var vietnamTime = value.Kind == DateTimeKind.Utc
+            ? TimeZoneInfo.ConvertTimeFromUtc(value, VietnamTimeZone)
+            : value;
         writer.WriteStringValue(vietnamTime.ToString("yyyy-MM-dd HH:mm:ss"));
     }
 }
