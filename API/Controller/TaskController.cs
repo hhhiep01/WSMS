@@ -23,6 +23,14 @@ namespace API.Controller
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
+        [Authorize]
+        [HttpGet("my-tasks")]
+        public async Task<IActionResult> GetMyTasks()
+        {
+            var result = await _service.GetMyTasksAsync();
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
         [HttpGet("{id:guid}")]
         public async Task<IActionResult> GetById(Guid id)
         {
@@ -38,6 +46,7 @@ namespace API.Controller
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
+        [Authorize]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateTaskRequest request)
         {

@@ -6,7 +6,6 @@ namespace Application.Request.Task
     {
         public Guid PeriodId { get; set; }
         public Guid? WorkTemplateId { get; set; }
-        public Guid AssignedBy { get; set; }
         public Guid AssigneeId { get; set; }
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }

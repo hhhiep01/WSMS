@@ -28,20 +28,27 @@ namespace Application.Services
             var response = new ApiResponse();
             var tasks = await _unitOfWork.WorkTasks.GetAllAsync(
                 null,
-                query => query
-                    .Include(x => x.Period)
-                        .ThenInclude(x => x.Organization)
-                    .Include(x => x.WorkTemplate)
-                        .ThenInclude(x => x!.WorkCategory)
-                            .ThenInclude(x => x.Organization)
-                    .Include(x => x.Assigner)
-                        .ThenInclude(x => x.Role)
-                    .Include(x => x.Assigner)
-                        .ThenInclude(x => x.Organization)
-                    .Include(x => x.Assignee)
-                        .ThenInclude(x => x.Role)
-                    .Include(x => x.Assignee)
-                        .ThenInclude(x => x.Organization));
+                IncludeTaskDetails);
+
+            return response.SetOk(_mapper.Map<IEnumerable<TaskResponse>>(tasks));
+        }
+
+        public async Task<ApiResponse> GetMyTasksAsync()
+        {
+            var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetBadRequest(message: "User claim not found");
+            }
+
+            var tasks = await _unitOfWork.WorkTasks.GetAllAsync(
+                x => x.AssigneeId == claim.Id,
+                IncludeTaskDetails);
 
             return response.SetOk(_mapper.Map<IEnumerable<TaskResponse>>(tasks));
         }
@@ -51,20 +58,7 @@ namespace Application.Services
             var response = new ApiResponse();
             var task = await _unitOfWork.WorkTasks.GetAsync(
                 x => x.Id == id,
-                query => query
-                    .Include(x => x.Period)
-                        .ThenInclude(x => x.Organization)
-                    .Include(x => x.WorkTemplate)
-                        .ThenInclude(x => x!.WorkCategory)
-                            .ThenInclude(x => x.Organization)
-                    .Include(x => x.Assigner)
-                        .ThenInclude(x => x.Role)
-                    .Include(x => x.Assigner)
-                        .ThenInclude(x => x.Organization)
-                    .Include(x => x.Assignee)
-                        .ThenInclude(x => x.Role)
-                    .Include(x => x.Assignee)
-                        .ThenInclude(x => x.Organization));
+                IncludeTaskDetails);
 
             return task == null
                 ? response.SetNotFound(message: "Task not found")
@@ -189,6 +183,16 @@ namespace Application.Services
         public async Task<ApiResponse> UpdateAsync(Guid id, UpdateTaskRequest request)
         {
             var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetBadRequest(message: "User claim not found");
+            }
+
             var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
             if (task == null)
             {
@@ -202,6 +206,7 @@ namespace Application.Services
             }
 
             _mapper.Map(request, task);
+            task.AssignedBy = claim.Id;
             task.ModifiedDate = VietnamTime.Now;
             await _unitOfWork.SaveChangeAsync();
 
@@ -283,7 +288,6 @@ namespace Application.Services
             return await ValidateRequestAsync(
                 request.PeriodId,
                 request.WorkTemplateId,
-                request.AssignedBy,
                 request.AssigneeId,
                 request.Title,
                 request.WorkType,
@@ -299,7 +303,6 @@ namespace Application.Services
         private async Task<ApiResponse?> ValidateRequestAsync(
             Guid periodId,
             Guid? workTemplateId,
-            Guid assignedBy,
             Guid assigneeId,
             string title,
             WorkType workType,
@@ -324,16 +327,6 @@ namespace Application.Services
             if (workTemplateId.HasValue && await _unitOfWork.WorkTemplates.GetAsync(x => x.Id == workTemplateId.Value) == null)
             {
                 return new ApiResponse().SetBadRequest(message: "Work template not found");
-            }
-
-            if (assignedBy == Guid.Empty)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assigned by is required");
-            }
-
-            if (await _unitOfWork.UserAccounts.GetAsync(x => x.Id == assignedBy) == null)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assigner not found");
             }
 
             if (assigneeId == Guid.Empty)
@@ -393,6 +386,24 @@ namespace Application.Services
         {
             return string.Equals(roleCode, "TP", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(roleCode, "PP", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static Microsoft.EntityFrameworkCore.Query.IIncludableQueryable<WorkTask, object?> IncludeTaskDetails(IQueryable<WorkTask> query)
+        {
+            return query
+                .Include(x => x.Period)
+                    .ThenInclude(x => x.Organization)
+                .Include(x => x.WorkTemplate)
+                    .ThenInclude(x => x!.WorkCategory)
+                        .ThenInclude(x => x.Organization)
+                .Include(x => x.Assigner)
+                    .ThenInclude(x => x.Role)
+                .Include(x => x.Assigner)
+                    .ThenInclude(x => x.Organization)
+                .Include(x => x.Assignee)
+                    .ThenInclude(x => x.Role)
+                .Include(x => x.Assignee)
+                    .ThenInclude(x => x.Organization);
         }
     }
 }

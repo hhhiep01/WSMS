@@ -45,6 +45,12 @@ namespace Application.Services
         public async Task<ApiResponse> CreateAsync(CreateEvaluationPeriodRequest request)
         {
             var response = new ApiResponse();
+            var enumValidationResponse = ValidateEnumRequest(request.PeriodType, request.Status);
+            if (enumValidationResponse != null)
+            {
+                return enumValidationResponse;
+            }
+
             var validationResponse = await ValidateRequestAsync(request.OrganizationId, request.Name, request.StartDate, request.EndDate);
             if (validationResponse != null)
             {
@@ -69,31 +75,51 @@ namespace Application.Services
         public async Task<ApiResponse> UpdateAsync(Guid id, UpdateEvaluationPeriodRequest request)
         {
             var response = new ApiResponse();
-            var evaluationPeriod = await _unitOfWork.EvaluationPeriods.GetAsync(x => x.Id == id);
-            if (evaluationPeriod == null)
+            try
             {
-                return response.SetNotFound(message: "Evaluation period not found");
-            }
+                var evaluationPeriod = await _unitOfWork.EvaluationPeriods.GetAsync(x => x.Id == id);
+                if (evaluationPeriod == null)
+                {
+                    return response.SetNotFound(message: "Evaluation period not found");
+                }
 
-            var validationResponse = await ValidateRequestAsync(request.OrganizationId, request.Name, request.StartDate, request.EndDate);
-            if (validationResponse != null)
+                var enumValidationResponse = ValidateEnumRequest(request.PeriodType, request.Status);
+                if (enumValidationResponse != null)
+                {
+                    return enumValidationResponse;
+                }
+
+                var validationResponse = await ValidateRequestAsync(request.OrganizationId, request.Name, request.StartDate, request.EndDate);
+                if (validationResponse != null)
+                {
+                    return validationResponse;
+                }
+
+                var periodName = request.Name.Trim();
+                var existingPeriod = await _unitOfWork.EvaluationPeriods.GetAsync(
+                    x => x.OrganizationId == request.OrganizationId && x.Name == periodName && x.Id != id);
+                if (existingPeriod != null)
+                {
+                    return response.SetBadRequest(message: "Evaluation period name already exists in this organization");
+                }
+
+                Console.WriteLine($"Status request: {request.Status}");
+                _mapper.Map(request, evaluationPeriod);
+                Console.WriteLine($"Status entity: {evaluationPeriod.Status}");
+
+                evaluationPeriod.ModifiedDate = VietnamTime.Now;
+                await _unitOfWork.SaveChangeAsync();
+
+                return response.SetOk("Update evaluation period successfully");
+            }
+            catch (DbUpdateException ex)
             {
-                return validationResponse;
+                return response.SetBadRequest(message: $"Database update failed: {ex.Message}. Details: {ex.InnerException?.Message}");
             }
-
-            var periodName = request.Name.Trim();
-            var existingPeriod = await _unitOfWork.EvaluationPeriods.GetAsync(
-                x => x.OrganizationId == request.OrganizationId && x.Name == periodName && x.Id != id);
-            if (existingPeriod != null)
+            catch (Exception ex)
             {
-                return response.SetBadRequest(message: "Evaluation period name already exists in this organization");
+                return response.SetBadRequest(message: $"Update evaluation period failed: {ex.Message}. Details: {ex.InnerException?.Message}");
             }
-
-            _mapper.Map(request, evaluationPeriod);
-            evaluationPeriod.ModifiedDate = VietnamTime.Now;
-            await _unitOfWork.SaveChangeAsync();
-
-            return response.SetOk("Update evaluation period successfully");
         }
 
         public async Task<ApiResponse> DeleteAsync(Guid id)
@@ -132,6 +158,31 @@ namespace Application.Services
             if (endDate < startDate)
             {
                 return new ApiResponse().SetBadRequest(message: "End date must be greater than or equal to start date");
+            }
+
+            return null;
+        }
+
+        private static ApiResponse? ValidateEnumRequest(Domain.Enums.PeriodType? periodType, Domain.Enums.PeriodStatus? status)
+        {
+            if (!periodType.HasValue)
+            {
+                return new ApiResponse().SetBadRequest(message: "Period type is required");
+            }
+
+            if (!Enum.IsDefined(periodType.Value))
+            {
+                return new ApiResponse().SetBadRequest(message: $"Invalid periodType value: {(int)periodType.Value}");
+            }
+
+            if (!status.HasValue)
+            {
+                return new ApiResponse().SetBadRequest(message: "Status is required");
+            }
+
+            if (!Enum.IsDefined(status.Value))
+            {
+                return new ApiResponse().SetBadRequest(message: $"Invalid status value: {(int)status.Value}");
             }
 
             return null;

@@ -6,6 +6,7 @@ namespace Application.Interface
     public interface ITaskService
     {
         Task<ApiResponse> GetAllAsync();
+        Task<ApiResponse> GetMyTasksAsync();
         Task<ApiResponse> GetByIdAsync(Guid id);
         Task<ApiResponse> CreateAsync(CreateTaskRequest request);
         Task<ApiResponse> UpdateAsync(Guid id, UpdateTaskRequest request);

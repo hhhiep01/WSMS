@@ -70,6 +70,8 @@ namespace Application.MyMapper
             CreateMap<EvaluationPeriod, EvaluationPeriodResponse>();
             CreateMap<CreateEvaluationPeriodRequest, EvaluationPeriod>()
                 .ForMember(dest => dest.Name, opt => opt.MapFrom(src => src.Name.Trim()))
+                .ForMember(dest => dest.PeriodType, opt => opt.MapFrom(src => src.PeriodType!.Value))
+                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status!.Value))
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.Organization, opt => opt.Ignore())
                 .ForMember(dest => dest.Tasks, opt => opt.Ignore())
@@ -80,6 +82,8 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
             CreateMap<UpdateEvaluationPeriodRequest, EvaluationPeriod>()
                 .ForMember(dest => dest.Name, opt => opt.MapFrom(src => src.Name.Trim()))
+                .ForMember(dest => dest.PeriodType, opt => opt.MapFrom(src => src.PeriodType!.Value))
+                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status!.Value))
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.Organization, opt => opt.Ignore())
                 .ForMember(dest => dest.Tasks, opt => opt.Ignore())
@@ -191,6 +195,7 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
                 .ForMember(dest => dest.Status, opt => opt.MapFrom(src => Enum.Parse<WorkTaskStatus>(src.Status.Trim(), true)))
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.AssignedBy, opt => opt.Ignore())
                 .ForMember(dest => dest.Period, opt => opt.Ignore())
                 .ForMember(dest => dest.WorkTemplate, opt => opt.Ignore())
                 .ForMember(dest => dest.Assigner, opt => opt.Ignore())
