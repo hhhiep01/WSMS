@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260804093042_AddWorkTemplate")]
-    partial class AddWorkTemplate
+    [Migration("20260805095432_init")]
+    partial class init
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -338,6 +338,126 @@ namespace Infrastructure.Migrations
                     b.ToTable("WorkCategories", (string)null);
                 });
 
+            modelBuilder.Entity("Domain.Entity.WorkTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<DateOnly>("AssignedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("assigned_date");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<decimal>("BaseScore")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("base_score");
+
+                    b.Property<DateOnly?>("CompletedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("completed_date");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("CreatedDate")
+                        .IsRequired()
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<decimal>("DifficultyPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(100m)
+                        .HasColumnName("difficulty_percent");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("ExpectedOutput")
+                        .HasColumnType("text")
+                        .HasColumnName("expected_output");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<DateTime?>("ModifiedDate")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<decimal>("ProgressPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("progress_percent");
+
+                    b.Property<string>("ResultDescription")
+                        .HasColumnType("text")
+                        .HasColumnName("result_description");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("NEW")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("title");
+
+                    b.Property<Guid?>("WorkTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_template_id");
+
+                    b.Property<string>("WorkType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("work_type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedBy");
+
+                    b.HasIndex("AssigneeId");
+
+                    b.HasIndex("PeriodId");
+
+                    b.HasIndex("WorkTemplateId");
+
+                    b.ToTable("Tasks", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Entity.WorkTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -473,6 +593,40 @@ namespace Infrastructure.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("Domain.Entity.WorkTask", b =>
+                {
+                    b.HasOne("Domain.Entity.UserAccount", "Assigner")
+                        .WithMany("AssignedTasks")
+                        .HasForeignKey("AssignedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entity.UserAccount", "Assignee")
+                        .WithMany("ReceivedTasks")
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entity.EvaluationPeriod", "Period")
+                        .WithMany("Tasks")
+                        .HasForeignKey("PeriodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entity.WorkTemplate", "WorkTemplate")
+                        .WithMany("Tasks")
+                        .HasForeignKey("WorkTemplateId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Assignee");
+
+                    b.Navigation("Assigner");
+
+                    b.Navigation("Period");
+
+                    b.Navigation("WorkTemplate");
+                });
+
             modelBuilder.Entity("Domain.Entity.WorkTemplate", b =>
                 {
                     b.HasOne("Domain.Entity.WorkCategory", "WorkCategory")
@@ -482,6 +636,11 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("WorkCategory");
+                });
+
+            modelBuilder.Entity("Domain.Entity.EvaluationPeriod", b =>
+                {
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("Domain.Entity.Organization", b =>
@@ -500,12 +659,21 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Entity.UserAccount", b =>
                 {
+                    b.Navigation("AssignedTasks");
+
                     b.Navigation("EmailVerifications");
+
+                    b.Navigation("ReceivedTasks");
                 });
 
             modelBuilder.Entity("Domain.Entity.WorkCategory", b =>
                 {
                     b.Navigation("WorkTemplates");
+                });
+
+            modelBuilder.Entity("Domain.Entity.WorkTemplate", b =>
+                {
+                    b.Navigation("Tasks");
                 });
 #pragma warning restore 612, 618
         }

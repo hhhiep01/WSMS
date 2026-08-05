@@ -1,5 +1,6 @@
 using Application.Interface;
 using Application.Request.Task;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controller
@@ -29,6 +30,7 @@ namespace API.Controller
             return result.IsSuccess ? Ok(result) : NotFound(result);
         }
 
+        [Authorize(Roles = "TP,PP")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateTaskRequest request)
         {

@@ -14,9 +14,12 @@ namespace Application.Services
 
         public ClaimDTO GetUserClaim()
         {
-            var tokenUserId = _httpContextAccessor.HttpContext!.User.FindFirst("UserId");
-            var tokenUserRole = _httpContextAccessor.HttpContext!.User.FindFirst("Role");
-            var tokenUserName = _httpContextAccessor.HttpContext!.User.FindFirst("FullName");
+            var httpContext = _httpContextAccessor.HttpContext
+                ?? throw new ArgumentNullException("HttpContext can not be found!");
+
+            var tokenUserId = httpContext.User.FindFirst("UserId");
+            var tokenUserRole = httpContext.User.FindFirst("Role");
+            var tokenUserName = httpContext.User.FindFirst("FullName");
 
             if (tokenUserId == null)
             {

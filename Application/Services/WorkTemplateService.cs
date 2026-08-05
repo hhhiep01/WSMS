@@ -5,6 +5,7 @@ using Application.Response;
 using Application.Response.WorkTemplate;
 using AutoMapper;
 using Domain.Entity;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services
@@ -47,7 +48,7 @@ namespace Application.Services
         public async Task<ApiResponse> CreateAsync(CreateWorkTemplateRequest request)
         {
             var response = new ApiResponse();
-            var validationResponse = await ValidateRequestAsync(request.WorkCategoryId, request.Name, request.WorkType, request.BaseScore, request.DifficultyPercent);
+            var validationResponse = await ValidateRequestAsync(request.WorkCategoryId, request.Name, request.BaseScore, request.DifficultyPercent);
             if (validationResponse != null)
             {
                 return validationResponse;
@@ -77,7 +78,7 @@ namespace Application.Services
                 return response.SetNotFound(message: "Work template not found");
             }
 
-            var validationResponse = await ValidateRequestAsync(request.WorkCategoryId, request.Name, request.WorkType, request.BaseScore, request.DifficultyPercent);
+            var validationResponse = await ValidateRequestAsync(request.WorkCategoryId, request.Name, request.BaseScore, request.DifficultyPercent);
             if (validationResponse != null)
             {
                 return validationResponse;
@@ -113,7 +114,7 @@ namespace Application.Services
             return response.SetOk("Delete work template successfully");
         }
 
-        private async Task<ApiResponse?> ValidateRequestAsync(Guid workCategoryId, string name, string workType, decimal baseScore, decimal difficultyPercent)
+        private async Task<ApiResponse?> ValidateRequestAsync(Guid workCategoryId, string name, decimal baseScore, decimal difficultyPercent)
         {
             if (workCategoryId == Guid.Empty)
             {
@@ -129,11 +130,6 @@ namespace Application.Services
             if (string.IsNullOrWhiteSpace(name))
             {
                 return new ApiResponse().SetBadRequest(message: "Work template name is required");
-            }
-
-            if (string.IsNullOrWhiteSpace(workType))
-            {
-                return new ApiResponse().SetBadRequest(message: "Work type is required");
             }
 
             if (baseScore < 0)

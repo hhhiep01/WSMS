@@ -92,6 +92,7 @@ builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         options.JsonSerializerOptions.Converters.Add(new DateTimeConverterWithVietnamTimeZone());
     });
 
