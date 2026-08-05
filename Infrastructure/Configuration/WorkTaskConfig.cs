@@ -44,7 +44,9 @@ namespace Infrastructure.Configuration
 
             builder.Property(x => x.WorkType)
                 .HasColumnName("work_type")
-                .HasConversion<string>()
+                .HasConversion(
+                    value => value.ToString(),
+                    value => ParseWorkType(value))
                 .IsRequired();
 
             builder.Property(x => x.AssignedDate)
@@ -121,6 +123,22 @@ namespace Infrastructure.Configuration
                 .WithMany(x => x.ReceivedTasks)
                 .HasForeignKey(x => x.AssigneeId)
                 .OnDelete(DeleteBehavior.Restrict);
+        }
+
+        private static WorkType ParseWorkType(string value)
+        {
+            if (Enum.TryParse<WorkType>(value, true, out var workType))
+            {
+                return workType;
+            }
+
+            var normalizedValue = value.Trim().ToUpperInvariant();
+            return normalizedValue switch
+            {
+                "THƯỜNG XUYÊN" or "THUONG XUYEN" or "THUONG_XUYEN" => WorkType.REGULAR,
+                "ĐỘT XUẤT" or "DOT XUAT" or "DOT_XUAT" or "AD HOC" or "AD-HOC" => WorkType.AD_HOC,
+                _ => throw new InvalidOperationException($"Cannot convert work type '{value}' to {nameof(WorkType)}.")
+            };
         }
     }
 }
