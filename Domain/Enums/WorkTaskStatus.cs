@@ -4,6 +4,8 @@ namespace Domain.Enums
     {
         NEW,
         IN_PROGRESS,
+        WAITING_EVALUATION,
+        REVISION_REQUIRED,
         COMPLETED,
         CANCELLED
     }

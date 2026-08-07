@@ -213,6 +213,49 @@ namespace Application.Services
             return response.SetOk("Update task successfully");
         }
 
+        public async Task<ApiResponse> StartAsync(Guid id)
+        {
+            var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetBadRequest(message: "User claim not found");
+            }
+
+            var task = await _unitOfWork.WorkTasks.GetAsync(
+                x => x.Id == id,
+                query => query.Include(x => x.Period));
+            if (task == null)
+            {
+                return response.SetNotFound(message: "Task not found");
+            }
+
+            if (task.AssigneeId != claim.Id)
+            {
+                return response.SetBadRequest(message: "Only assignee can start this task");
+            }
+
+            if (task.Status != WorkTaskStatus.NEW)
+            {
+                return response.SetBadRequest(message: "Only NEW task can be started");
+            }
+
+            if (task.Period.Status != PeriodStatus.ACTIVE)
+            {
+                return response.SetBadRequest(message: "Only tasks in active evaluation periods can be started");
+            }
+
+            task.Status = WorkTaskStatus.IN_PROGRESS;
+            task.ModifiedDate = VietnamTime.Now;
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk("Start task successfully");
+        }
+
         public async Task<ApiResponse> DeleteAsync(Guid id)
         {
             var response = new ApiResponse();

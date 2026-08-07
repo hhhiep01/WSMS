@@ -47,6 +47,14 @@ namespace API.Controller
         }
 
         [Authorize]
+        [HttpPatch("{id:guid}/start")]
+        public async Task<IActionResult> Start(Guid id)
+        {
+            var result = await _service.StartAsync(id);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize]
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateTaskRequest request)
         {
