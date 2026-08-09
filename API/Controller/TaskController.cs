@@ -17,17 +17,17 @@ namespace API.Controller
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] TaskQueryRequest request)
         {
-            var result = await _service.GetAllAsync();
+            var result = await _service.GetAllAsync(request);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
         [Authorize]
         [HttpGet("my-tasks")]
-        public async Task<IActionResult> GetMyTasks()
+        public async Task<IActionResult> GetMyTasks([FromQuery] TaskQueryRequest request)
         {
-            var result = await _service.GetMyTasksAsync();
+            var result = await _service.GetMyTasksAsync(request);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
@@ -47,10 +47,34 @@ namespace API.Controller
         }
 
         [Authorize]
+        [HttpPut("{id:guid}/result")]
+        public async Task<IActionResult> UpdateResult(Guid id, [FromBody] UpdateTaskResultRequest request)
+        {
+            var result = await _service.UpdateResultAsync(id, request);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize]
         [HttpPatch("{id:guid}/start")]
         public async Task<IActionResult> Start(Guid id)
         {
             var result = await _service.StartAsync(id);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize]
+        [HttpPatch("{id:guid}/submit")]
+        public async Task<IActionResult> Submit(Guid id)
+        {
+            var result = await _service.SubmitAsync(id);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize]
+        [HttpPatch("{id:guid}/cancel")]
+        public async Task<IActionResult> Cancel(Guid id)
+        {
+            var result = await _service.CancelAsync(id);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 

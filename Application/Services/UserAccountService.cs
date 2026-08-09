@@ -23,15 +23,14 @@ namespace Application.Services
             _claimService = claimService;
         }
 
-        public async Task<ApiResponse> GetAllAsync()
+        public async Task<ApiResponse> GetAllAsync(UserAccountQueryRequest request)
         {
             var response = new ApiResponse();
-            var users = await _unitOfWork.UserAccounts.GetAllAsync(
-                null,
-                query => query.Include(x => x.Role)
-                    .Include(x => x.Organization));
+            var (users, totalCount) = await _unitOfWork.UserAccounts.GetPagedAsync(request);
+            var items = _mapper.Map<IEnumerable<UserAccountResponse>>(users);
 
-            return response.SetOk(_mapper.Map<IEnumerable<UserAccountResponse>>(users));
+            return response.SetOk(new PagedResult<UserAccountResponse>(
+                items, totalCount, request.PageNumber, request.PageSize));
         }
 
         public async Task<ApiResponse> GetByIdAsync(Guid id)

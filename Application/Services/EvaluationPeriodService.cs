@@ -20,14 +20,14 @@ namespace Application.Services
             _mapper = mapper;
         }
 
-        public async Task<ApiResponse> GetAllAsync()
+        public async Task<ApiResponse> GetAllAsync(EvaluationPeriodQueryRequest request)
         {
             var response = new ApiResponse();
-            var evaluationPeriods = await _unitOfWork.EvaluationPeriods.GetAllAsync(
-                null,
-                query => query.Include(x => x.Organization));
+            var (evaluationPeriods, totalCount) = await _unitOfWork.EvaluationPeriods.GetPagedAsync(request);
+            var items = _mapper.Map<IEnumerable<EvaluationPeriodResponse>>(evaluationPeriods);
 
-            return response.SetOk(_mapper.Map<IEnumerable<EvaluationPeriodResponse>>(evaluationPeriods));
+            return response.SetOk(new PagedResult<EvaluationPeriodResponse>(
+                items, totalCount, request.PageNumber, request.PageSize));
         }
 
         public async Task<ApiResponse> GetByIdAsync(Guid id)

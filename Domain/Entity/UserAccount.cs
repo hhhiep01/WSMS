@@ -14,5 +14,7 @@ namespace Domain.Entity
         public List<EmailVerification> EmailVerifications { get; set; } = [];
         public List<WorkTask> AssignedTasks { get; set; } = [];
         public List<WorkTask> ReceivedTasks { get; set; } = [];
+        public List<TaskEvidence> UploadedEvidences { get; set; } = [];
+        public List<TaskEvaluation> PerformedEvaluations { get; set; } = [];
     }
 }

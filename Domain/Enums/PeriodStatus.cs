@@ -4,6 +4,8 @@ namespace Domain.Enums
     {
         DRAFT,
         ACTIVE,
-        CLOSED
+        CLOSED,
+        EVALUATING,
+        LOCKED
     }
 }

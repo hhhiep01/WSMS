@@ -1,12 +1,17 @@
 using API.Middleware;
 using Application;
+using Application.Common;
 using Application.Interface;
 using Application.MyMapper;
+using Application.Response;
 using Application.Services;
+using Application.Validator.Query;
 using AutoMapper;
 using Domain;
 using FluentValidation.AspNetCore;
+using FluentValidation;
 using Infrastructure;
+using Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,10 +30,24 @@ var configuration = builder.Configuration.Get<AppSetting>();
 builder.Services.AddControllers();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
-    options.SuppressModelStateInvalidFilter = true;
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState.Values
+            .SelectMany(value => value.Errors)
+            .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage)
+                ? error.Exception?.Message
+                : error.ErrorMessage)
+            .Where(message => !string.IsNullOrWhiteSpace(message));
+
+        var response = new ApiResponse().SetBadRequest(
+            message: string.Join("; ", errors));
+        return new BadRequestObjectResult(response);
+    };
 });
 
 builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<OrganizationQueryRequestValidator>();
+builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection("FileStorage"));
 
 var dbConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
@@ -88,6 +107,9 @@ builder.Services.AddScoped<IEvaluationPeriodService, EvaluationPeriodService>();
 builder.Services.AddScoped<IWorkCategoryService, WorkCategoryService>();
 builder.Services.AddScoped<IWorkTemplateService, WorkTemplateService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<ITaskEvidenceService, TaskEvidenceService>();
+builder.Services.AddScoped<ITaskEvaluationService, TaskEvaluationService>();
+builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>

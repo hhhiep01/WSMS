@@ -28,6 +28,19 @@ namespace Infrastructure.Repositories
         }
 
         public async Task<int> CountAsync() => await _db.CountAsync();
+        protected static async Task<(List<T> Items, int TotalCount)> ToPagedAsync(
+            IQueryable<T> query,
+            int pageNumber,
+            int pageSize)
+        {
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, totalCount);
+        }
         public async Task<List<T>> GetAllAsync(System.Linq.Expressions.Expression<Func<T, bool>>? filter,
                                                Func<IQueryable<T>, IIncludableQueryable<T, object?>>? include = null,
                                                int pageIndex = 1,

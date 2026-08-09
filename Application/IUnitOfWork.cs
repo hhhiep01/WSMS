@@ -11,6 +11,8 @@ namespace Application
         IWorkCategoryRepository WorkCategories { get; }
         IWorkTemplateRepository WorkTemplates { get; }
         IWorkTaskRepository WorkTasks { get; }
+        ITaskEvidenceRepository TaskEvidences { get; }
+        ITaskEvaluationRepository TaskEvaluations { get; }
         IEmailVerificationRepository EmailVerifications { get; }
 
         Task SaveChangeAsync();

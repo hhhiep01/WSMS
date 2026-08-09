@@ -16,9 +16,9 @@ namespace API.Controller
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] RoleQueryRequest request)
         {
-            var result = await _service.GetAllAsync();
+            var result = await _service.GetAllAsync(request);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 

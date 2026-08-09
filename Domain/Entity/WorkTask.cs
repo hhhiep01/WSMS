@@ -26,5 +26,7 @@ namespace Domain.Entity
         public WorkTemplate? WorkTemplate { get; set; }
         public UserAccount Assigner { get; set; } = null!;
         public UserAccount Assignee { get; set; } = null!;
+        public List<TaskEvidence> Evidences { get; set; } = [];
+        public List<TaskEvaluation> Evaluations { get; set; } = [];
     }
 }

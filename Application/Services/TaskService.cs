@@ -1,5 +1,6 @@
 using Application.Common;
 using Application.Interface;
+using Application.Policies;
 using Application.Request.Task;
 using Application.Response;
 using Application.Response.Task;
@@ -23,17 +24,17 @@ namespace Application.Services
             _claimService = claimService;
         }
 
-        public async Task<ApiResponse> GetAllAsync()
+        public async Task<ApiResponse> GetAllAsync(TaskQueryRequest request)
         {
             var response = new ApiResponse();
-            var tasks = await _unitOfWork.WorkTasks.GetAllAsync(
-                null,
-                IncludeTaskDetails);
+            var (tasks, totalCount) = await _unitOfWork.WorkTasks.GetPagedAsync(request);
+            var items = _mapper.Map<IEnumerable<TaskResponse>>(tasks);
 
-            return response.SetOk(_mapper.Map<IEnumerable<TaskResponse>>(tasks));
+            return response.SetOk(new PagedResult<TaskResponse>(
+                items, totalCount, request.PageNumber, request.PageSize));
         }
 
-        public async Task<ApiResponse> GetMyTasksAsync()
+        public async Task<ApiResponse> GetMyTasksAsync(TaskQueryRequest request)
         {
             var response = new ApiResponse();
             ClaimDTO claim;
@@ -46,11 +47,11 @@ namespace Application.Services
                 return response.SetBadRequest(message: "User claim not found");
             }
 
-            var tasks = await _unitOfWork.WorkTasks.GetAllAsync(
-                x => x.AssigneeId == claim.Id,
-                IncludeTaskDetails);
+            var (tasks, totalCount) = await _unitOfWork.WorkTasks.GetPagedAsync(request, claim.Id);
+            var items = _mapper.Map<IEnumerable<TaskResponse>>(tasks);
 
-            return response.SetOk(_mapper.Map<IEnumerable<TaskResponse>>(tasks));
+            return response.SetOk(new PagedResult<TaskResponse>(
+                items, totalCount, request.PageNumber, request.PageSize));
         }
 
         public async Task<ApiResponse> GetByIdAsync(Guid id)
@@ -97,7 +98,7 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Assigner not found");
             }
 
-            if (!CanCreateTask(assigner.Role?.Code))
+            if (!TaskPolicy.CanCreateTask(assigner.Role?.Code))
             {
                 return response.SetBadRequest(message: "You don't have permission to create task");
             }
@@ -148,10 +149,28 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Assignee does not belong to this evaluation period organization");
             }
 
-            var validationResponse = ValidateCreateRequest(request, period, template);
-            if (validationResponse != null)
+            if (!TaskPolicy.IsAssignedDateWithinPeriod(request.AssignedDate, period))
             {
-                return validationResponse;
+                return response.SetBadRequest(
+                    message: "Assigned date must be within the evaluation period");
+            }
+
+            if (!TaskPolicy.IsDueDateWithinPeriod(request.DueDate, period))
+            {
+                return response.SetBadRequest(
+                    message: "Due date must not exceed the evaluation period");
+            }
+
+            if (template.BaseScore < 0)
+            {
+                return response.SetBadRequest(
+                    message: "Work template base score must be greater than or equal to 0");
+            }
+
+            if (template.DifficultyPercent < 0)
+            {
+                return response.SetBadRequest(
+                    message: "Work template difficulty percent must be greater than or equal to 0");
             }
 
             var task = new WorkTask
@@ -199,10 +218,38 @@ namespace Application.Services
                 return response.SetNotFound(message: "Task not found");
             }
 
-            var validationResponse = await ValidateRequestAsync(request);
-            if (validationResponse != null)
+            var period = await _unitOfWork.EvaluationPeriods.GetAsync(
+                x => x.Id == request.PeriodId);
+            if (period == null)
             {
-                return validationResponse;
+                return response.SetBadRequest(message: "Period not found");
+            }
+
+            if (request.WorkTemplateId.HasValue)
+            {
+                var template = await _unitOfWork.WorkTemplates.GetAsync(
+                    x => x.Id == request.WorkTemplateId.Value);
+                if (template == null)
+                {
+                    return response.SetBadRequest(message: "Work template not found");
+                }
+            }
+
+            var assignee = await _unitOfWork.UserAccounts.GetAsync(
+                x => x.Id == request.AssigneeId);
+            if (assignee == null)
+            {
+                return response.SetBadRequest(message: "Assignee not found");
+            }
+
+            var requestedStatus = Enum.Parse<WorkTaskStatus>(request.Status.Trim(), true);
+            if (!TaskPolicy.CanUpdateWorkflowFields(
+                task,
+                requestedStatus,
+                request.CompletedDate))
+            {
+                return response.SetBadRequest(
+                    message: "Task status and completed date must be changed through task workflow endpoints");
             }
 
             _mapper.Map(request, task);
@@ -213,7 +260,123 @@ namespace Application.Services
             return response.SetOk("Update task successfully");
         }
 
+        public async Task<ApiResponse> UpdateResultAsync(Guid id, UpdateTaskResultRequest request)
+        {
+            var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetBadRequest(message: "User claim not found");
+            }
+
+            var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
+            if (task == null)
+            {
+                return response.SetNotFound(message: "Task not found");
+            }
+
+            if (task.AssigneeId != claim.Id)
+            {
+                return response.SetBadRequest(message: "Only assignee can update this task result");
+            }
+
+            if (task.Status != WorkTaskStatus.IN_PROGRESS
+                && task.Status != WorkTaskStatus.REVISION_REQUIRED)
+            {
+                return response.SetBadRequest(message: "Only IN_PROGRESS or REVISION_REQUIRED task can update result");
+            }
+
+            task.ProgressPercent = request.ProgressPercent;
+            task.ResultDescription = request.ResultDescription?.Trim();
+            task.ModifiedDate = VietnamTime.Now;
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk("Update task result successfully");
+        }
+
         public async Task<ApiResponse> StartAsync(Guid id)
+        {
+            return await ChangeStatusAsync(
+                id,
+                TaskStatusActor.Assignee,
+                WorkTaskStatus.IN_PROGRESS,
+                "start",
+                WorkTaskStatus.NEW);
+        }
+
+        public async Task<ApiResponse> SubmitAsync(Guid id)
+        {
+            return await ChangeStatusCoreAsync(
+                id,
+                TaskStatusActor.Assignee,
+                WorkTaskStatus.WAITING_EVALUATION,
+                "submit",
+                requireResultDescription: true,
+                allowEvaluatingPeriod: true,
+                allowedCurrentStatuses:
+                [
+                    WorkTaskStatus.IN_PROGRESS,
+                    WorkTaskStatus.REVISION_REQUIRED
+                ]);
+        }
+
+        public async Task<ApiResponse> CancelAsync(Guid id)
+        {
+            return await ChangeStatusAsync(
+                id,
+                TaskStatusActor.Assigner,
+                WorkTaskStatus.CANCELLED,
+                "cancel",
+                WorkTaskStatus.NEW,
+                WorkTaskStatus.IN_PROGRESS,
+                WorkTaskStatus.WAITING_EVALUATION,
+                WorkTaskStatus.REVISION_REQUIRED);
+        }
+
+        public async Task<ApiResponse> DeleteAsync(Guid id)
+        {
+            var response = new ApiResponse();
+            var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
+            if (task == null)
+            {
+                return response.SetNotFound(message: "Task not found");
+            }
+
+            await _unitOfWork.WorkTasks.RemoveByIdAsync(id);
+            await _unitOfWork.SaveChangeAsync();
+
+            return response.SetOk("Delete task successfully");
+        }
+
+        private async Task<ApiResponse> ChangeStatusAsync(
+            Guid id,
+            TaskStatusActor actor,
+            WorkTaskStatus nextStatus,
+            string actionName,
+            params WorkTaskStatus[] allowedCurrentStatuses)
+        {
+            return await ChangeStatusCoreAsync(
+                id,
+                actor,
+                nextStatus,
+                actionName,
+                requireResultDescription: false,
+                allowEvaluatingPeriod: false,
+                allowedCurrentStatuses);
+        }
+
+        private async Task<ApiResponse> ChangeStatusCoreAsync(
+            Guid id,
+            TaskStatusActor actor,
+            WorkTaskStatus nextStatus,
+            string actionName,
+            bool requireResultDescription,
+            bool allowEvaluatingPeriod,
+            params WorkTaskStatus[] allowedCurrentStatuses)
         {
             var response = new ApiResponse();
             ClaimDTO claim;
@@ -234,201 +397,47 @@ namespace Application.Services
                 return response.SetNotFound(message: "Task not found");
             }
 
-            if (task.AssigneeId != claim.Id)
+            if (actor == TaskStatusActor.Assignee && task.AssigneeId != claim.Id)
             {
-                return response.SetBadRequest(message: "Only assignee can start this task");
+                return response.SetBadRequest(message: $"Only assignee can {actionName} this task");
             }
 
-            if (task.Status != WorkTaskStatus.NEW)
+            if (actor == TaskStatusActor.Assigner && task.AssignedBy != claim.Id)
             {
-                return response.SetBadRequest(message: "Only NEW task can be started");
+                return response.SetBadRequest(message: $"Only assigner can {actionName} this task");
             }
 
-            if (task.Period.Status != PeriodStatus.ACTIVE)
+            if (!allowedCurrentStatuses.Contains(task.Status))
             {
-                return response.SetBadRequest(message: "Only tasks in active evaluation periods can be started");
+                var allowedStatuses = string.Join(", ", allowedCurrentStatuses.Select(x => x.ToString()));
+                return response.SetBadRequest(message: $"Only {allowedStatuses} task can be changed to {nextStatus}");
             }
 
-            task.Status = WorkTaskStatus.IN_PROGRESS;
+            if (task.Period.Status != PeriodStatus.ACTIVE
+                && (!allowEvaluatingPeriod || task.Period.Status != PeriodStatus.EVALUATING))
+            {
+                return response.SetBadRequest(message: allowEvaluatingPeriod
+                    ? "Only tasks in ACTIVE or EVALUATING periods can change status"
+                    : "Only tasks in active evaluation periods can change status");
+            }
+
+            if (requireResultDescription && string.IsNullOrWhiteSpace(task.ResultDescription))
+            {
+                return response.SetBadRequest(message: "Result description is required before submit");
+            }
+
+            task.Status = nextStatus;
             task.ModifiedDate = VietnamTime.Now;
+
             await _unitOfWork.SaveChangeAsync();
 
-            return response.SetOk("Start task successfully");
+            return response.SetOk($"{nextStatus} task successfully");
         }
 
-        public async Task<ApiResponse> DeleteAsync(Guid id)
+        private enum TaskStatusActor
         {
-            var response = new ApiResponse();
-            var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
-            if (task == null)
-            {
-                return response.SetNotFound(message: "Task not found");
-            }
-
-            await _unitOfWork.WorkTasks.RemoveByIdAsync(id);
-            await _unitOfWork.SaveChangeAsync();
-
-            return response.SetOk("Delete task successfully");
-        }
-
-        private ApiResponse? ValidateCreateRequest(CreateTaskRequest request, EvaluationPeriod period, WorkTemplate template)
-        {
-            if (request.PeriodId == Guid.Empty)
-            {
-                return new ApiResponse().SetBadRequest(message: "Period is required");
-            }
-
-            if (request.WorkTemplateId == Guid.Empty)
-            {
-                return new ApiResponse().SetBadRequest(message: "Work template is required");
-            }
-
-            if (request.AssigneeId == Guid.Empty)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assignee is required");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.Title))
-            {
-                return new ApiResponse().SetBadRequest(message: "Task title is required");
-            }
-
-            if (request.Title.Trim().Length > 500)
-            {
-                return new ApiResponse().SetBadRequest(message: "Task title must be 500 characters or less");
-            }
-
-            if (request.AssignedDate > request.DueDate)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assigned date must be less than or equal to due date");
-            }
-
-            if (request.AssignedDate < period.StartDate || request.AssignedDate > period.EndDate)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assigned date must be within the evaluation period");
-            }
-
-            if (request.DueDate > period.EndDate)
-            {
-                return new ApiResponse().SetBadRequest(message: "Due date must not exceed the evaluation period");
-            }
-
-            if (template.BaseScore < 0)
-            {
-                return new ApiResponse().SetBadRequest(message: "Work template base score must be greater than or equal to 0");
-            }
-
-            if (template.DifficultyPercent < 0)
-            {
-                return new ApiResponse().SetBadRequest(message: "Work template difficulty percent must be greater than or equal to 0");
-            }
-
-            return null;
-        }
-
-        private async Task<ApiResponse?> ValidateRequestAsync(UpdateTaskRequest request)
-        {
-            return await ValidateRequestAsync(
-                request.PeriodId,
-                request.WorkTemplateId,
-                request.AssigneeId,
-                request.Title,
-                request.WorkType,
-                request.AssignedDate,
-                request.DueDate,
-                request.CompletedDate,
-                request.BaseScore,
-                request.DifficultyPercent,
-                request.ProgressPercent,
-                request.Status);
-        }
-
-        private async Task<ApiResponse?> ValidateRequestAsync(
-            Guid periodId,
-            Guid? workTemplateId,
-            Guid assigneeId,
-            string title,
-            WorkType workType,
-            DateOnly assignedDate,
-            DateOnly dueDate,
-            DateOnly? completedDate,
-            decimal baseScore,
-            decimal difficultyPercent,
-            decimal progressPercent,
-            string status)
-        {
-            if (periodId == Guid.Empty)
-            {
-                return new ApiResponse().SetBadRequest(message: "Period is required");
-            }
-
-            if (await _unitOfWork.EvaluationPeriods.GetAsync(x => x.Id == periodId) == null)
-            {
-                return new ApiResponse().SetBadRequest(message: "Period not found");
-            }
-
-            if (workTemplateId.HasValue && await _unitOfWork.WorkTemplates.GetAsync(x => x.Id == workTemplateId.Value) == null)
-            {
-                return new ApiResponse().SetBadRequest(message: "Work template not found");
-            }
-
-            if (assigneeId == Guid.Empty)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assignee is required");
-            }
-
-            if (await _unitOfWork.UserAccounts.GetAsync(x => x.Id == assigneeId) == null)
-            {
-                return new ApiResponse().SetBadRequest(message: "Assignee not found");
-            }
-
-            if (string.IsNullOrWhiteSpace(title))
-            {
-                return new ApiResponse().SetBadRequest(message: "Task title is required");
-            }
-
-            if (title.Trim().Length > 500)
-            {
-                return new ApiResponse().SetBadRequest(message: "Task title must be 500 characters or less");
-            }
-
-            if (!Enum.TryParse<WorkTaskStatus>(status, true, out _))
-            {
-                return new ApiResponse().SetBadRequest(message: "Task status is invalid");
-            }
-
-            if (dueDate < assignedDate)
-            {
-                return new ApiResponse().SetBadRequest(message: "Due date must be greater than or equal to assigned date");
-            }
-
-            if (completedDate.HasValue && completedDate.Value < assignedDate)
-            {
-                return new ApiResponse().SetBadRequest(message: "Completed date must be greater than or equal to assigned date");
-            }
-
-            if (baseScore < 0)
-            {
-                return new ApiResponse().SetBadRequest(message: "Base score must be greater than or equal to 0");
-            }
-
-            if (difficultyPercent < 0)
-            {
-                return new ApiResponse().SetBadRequest(message: "Difficulty percent must be greater than or equal to 0");
-            }
-
-            if (progressPercent < 0 || progressPercent > 100)
-            {
-                return new ApiResponse().SetBadRequest(message: "Progress percent must be between 0 and 100");
-            }
-
-            return null;
-        }
-
-        private static bool CanCreateTask(string? roleCode)
-        {
-            return string.Equals(roleCode, "TP", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(roleCode, "PP", StringComparison.OrdinalIgnoreCase);
+            Assignee,
+            Assigner
         }
 
         private static Microsoft.EntityFrameworkCore.Query.IIncludableQueryable<WorkTask, object?> IncludeTaskDetails(IQueryable<WorkTask> query)
