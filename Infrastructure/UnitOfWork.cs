@@ -16,6 +16,9 @@ namespace Infrastructure
         public IWorkTaskRepository WorkTasks { get; }
         public ITaskEvidenceRepository TaskEvidences { get; }
         public ITaskEvaluationRepository TaskEvaluations { get; }
+        public ICommonCriterionRepository CommonCriteria { get; }
+        public IEmployeeCriterionScoreRepository EmployeeCriterionScores { get; }
+        public IEmployeePeriodResultRepository EmployeePeriodResults { get; }
         public IEmailVerificationRepository EmailVerifications { get; }
 
         public UnitOfWork(AppDbContext context)
@@ -30,12 +33,30 @@ namespace Infrastructure
             WorkTasks = new WorkTaskRepository(context);
             TaskEvidences = new TaskEvidenceRepository(context);
             TaskEvaluations = new TaskEvaluationRepository(context);
+            CommonCriteria = new CommonCriterionRepository(context);
+            EmployeeCriterionScores = new EmployeeCriterionScoreRepository(context);
+            EmployeePeriodResults = new EmployeePeriodResultRepository(context);
             EmailVerifications = new EmailVerificationRepository(context);
         }
 
         public async Task SaveChangeAsync()
         {
             await _context.SaveChangesAsync();
+        }
+
+        public async Task ExecuteInTransactionAsync(Func<Task> action)
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await action();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public Task<T> ExecuteScalarAsync<T>(string sql)

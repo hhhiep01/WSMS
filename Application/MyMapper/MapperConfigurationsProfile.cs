@@ -1,3 +1,4 @@
+using Application.Request.CommonCriterion;
 using Application.Request.EvaluationPeriod;
 using Application.Request.Role;
 using Application.Request.Organization;
@@ -5,6 +6,7 @@ using Application.Request.Task;
 using Application.Request.UserAccount;
 using Application.Request.WorkCategory;
 using Application.Request.WorkTemplate;
+using Application.Response.CommonCriterion;
 using Application.Response.EvaluationPeriod;
 using Application.Response.Role;
 using Application.Response.Organization;
@@ -22,6 +24,35 @@ namespace Application.MyMapper
     {
         public MapperConfigurationsProfile()
         {
+            CreateMap<CommonCriterion, CommonCriterionResponse>()
+                .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src => src.Organization != null ? src.Organization.Name : null))
+                .ForMember(dest => dest.ParentCode, opt => opt.MapFrom(src => src.Parent != null ? src.Parent.Code : null));
+            CreateMap<CreateCommonCriterionRequest, CommonCriterion>()
+                .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code.Trim()))
+                .ForMember(dest => dest.Content, opt => opt.MapFrom(src => src.Content.Trim()))
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.Organization, opt => opt.Ignore())
+                .ForMember(dest => dest.Parent, opt => opt.Ignore())
+                .ForMember(dest => dest.Children, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeeCriterionScores, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
+            CreateMap<UpdateCommonCriterionRequest, CommonCriterion>()
+                .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code.Trim()))
+                .ForMember(dest => dest.Content, opt => opt.MapFrom(src => src.Content.Trim()))
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.Organization, opt => opt.Ignore())
+                .ForMember(dest => dest.Parent, opt => opt.Ignore())
+                .ForMember(dest => dest.Children, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeeCriterionScores, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.ModifiedBy, opt => opt.Ignore())
+                .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
             CreateMap<Role, RoleResponse>();
             CreateMap<WorkCategory, WorkCategoryResponse>();
             CreateMap<CreateWorkCategoryRequest, WorkCategory>()
@@ -75,6 +106,8 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.Organization, opt => opt.Ignore())
                 .ForMember(dest => dest.Tasks, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeeCriterionScores, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeePeriodResults, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
@@ -87,6 +120,8 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.Organization, opt => opt.Ignore())
                 .ForMember(dest => dest.Tasks, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeeCriterionScores, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeePeriodResults, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
@@ -100,6 +135,7 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.UserAccounts, opt => opt.Ignore())
                 .ForMember(dest => dest.EvaluationPeriods, opt => opt.Ignore())
                 .ForMember(dest => dest.WorkCategories, opt => opt.Ignore())
+                .ForMember(dest => dest.CommonCriteria, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
@@ -112,6 +148,7 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.UserAccounts, opt => opt.Ignore())
                 .ForMember(dest => dest.EvaluationPeriods, opt => opt.Ignore())
                 .ForMember(dest => dest.WorkCategories, opt => opt.Ignore())
+                .ForMember(dest => dest.CommonCriteria, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
@@ -150,6 +187,8 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.ReceivedTasks, opt => opt.Ignore())
                 .ForMember(dest => dest.UploadedEvidences, opt => opt.Ignore())
                 .ForMember(dest => dest.PerformedEvaluations, opt => opt.Ignore())
+                .ForMember(dest => dest.CriterionScores, opt => opt.Ignore())
+                .ForMember(dest => dest.PeriodResults, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
@@ -166,6 +205,8 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.ReceivedTasks, opt => opt.Ignore())
                 .ForMember(dest => dest.UploadedEvidences, opt => opt.Ignore())
                 .ForMember(dest => dest.PerformedEvaluations, opt => opt.Ignore())
+                .ForMember(dest => dest.CriterionScores, opt => opt.Ignore())
+                .ForMember(dest => dest.PeriodResults, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedDate, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())

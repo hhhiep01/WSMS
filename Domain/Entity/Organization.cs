@@ -8,5 +8,6 @@ namespace Domain.Entity
         public List<UserAccount> UserAccounts { get; set; } = [];
         public List<EvaluationPeriod> EvaluationPeriods { get; set; } = [];
         public List<WorkCategory> WorkCategories { get; set; } = [];
+        public List<CommonCriterion> CommonCriteria { get; set; } = [];
     }
 }

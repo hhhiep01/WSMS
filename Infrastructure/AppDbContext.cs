@@ -19,6 +19,9 @@ namespace Infrastructure
         public DbSet<WorkTask> Tasks { get; set; }
         public DbSet<TaskEvidence> TaskEvidences { get; set; }
         public DbSet<TaskEvaluation> TaskEvaluations { get; set; }
+        public DbSet<CommonCriterion> CommonCriteria { get; set; }
+        public DbSet<EmployeeCriterionScore> EmployeeCriterionScores { get; set; }
+        public DbSet<EmployeePeriodResult> EmployeePeriodResults { get; set; }
         public DbSet<EmailVerification> EmailVerifications { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -33,6 +36,9 @@ namespace Infrastructure
             modelBuilder.ApplyConfiguration(new WorkTaskConfig());
             modelBuilder.ApplyConfiguration(new TaskEvidenceConfig());
             modelBuilder.ApplyConfiguration(new TaskEvaluationConfig());
+            modelBuilder.ApplyConfiguration(new CommonCriterionConfig());
+            modelBuilder.ApplyConfiguration(new EmployeeCriterionScoreConfig());
+            modelBuilder.ApplyConfiguration(new EmployeePeriodResultConfig());
             modelBuilder.ApplyConfiguration(new EmailVerificationConfig());
         }
     }
