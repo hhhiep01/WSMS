@@ -37,5 +37,15 @@ namespace API.Controller
             var result = await _service.SubmitAsync(periodId);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
+
+        [HttpGet("{periodId:guid}/summary")]
+        [Authorize(Roles = "ADMIN,TP,PP")]
+        public async Task<IActionResult> GetSummary(
+            Guid periodId,
+            [FromQuery] PeriodEvaluationSummaryQueryRequest request)
+        {
+            var result = await _service.GetSummaryAsync(periodId, request);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
     }
 }

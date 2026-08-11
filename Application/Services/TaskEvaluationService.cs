@@ -127,6 +127,12 @@ namespace Application.Services
                     "You cannot evaluate a task from another organization");
             }
 
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(task.Period);
+            if (lockResponse != null)
+            {
+                return lockResponse;
+            }
+
             if (task.Status != WorkTaskStatus.WAITING_EVALUATION)
             {
                 return response.SetBadRequest(
@@ -139,51 +145,63 @@ namespace Application.Services
                     message: "Tasks can only be evaluated in ACTIVE or EVALUATING periods");
             }
 
-            var evaluationRound = await _unitOfWork.TaskEvaluations.GetLastRoundAsync(task.Id) + 1;
             var actualScore = task.BaseScore *
                 (0.3m * request.ProgressPercent / 100m
                     + 0.7m * request.QualityPercent / 100m);
             var convertedScore = actualScore * task.DifficultyPercent / 100m;
             var decision = request.Decision!.Value;
             var now = VietnamTime.Now;
-
-            var evaluation = new Domain.Entity.TaskEvaluation
-            {
-                Id = Guid.NewGuid(),
-                TaskId = task.Id,
-                EvaluatorId = manager.Id,
-                EvaluationRound = evaluationRound,
-                ProgressPercent = request.ProgressPercent,
-                QualityPercent = request.QualityPercent,
-                ActualScore = decimal.Round(actualScore, 6),
-                ConvertedScore = decimal.Round(convertedScore, 6),
-                Decision = decision,
-                Comment = string.IsNullOrWhiteSpace(request.Comment)
-                    ? null
-                    : request.Comment.Trim(),
-                IsFinal = decision == EvaluationDecision.APPROVED,
-                EvaluatedAt = now,
-                CreatedBy = manager.Id
-            };
-
-            if (decision == EvaluationDecision.APPROVED)
-            {
-                task.Status = WorkTaskStatus.COMPLETED;
-                task.CompletedDate = DateOnly.FromDateTime(now);
-            }
-            else
-            {
-                task.Status = WorkTaskStatus.REVISION_REQUIRED;
-            }
-
-            task.ModifiedDate = now;
-            task.ModifiedBy = manager.Id;
-
-            await _unitOfWork.TaskEvaluations.AddAsync(evaluation);
-
+            var evaluationRound = 0;
             try
             {
-                await _unitOfWork.SaveChangeAsync();
+                await _unitOfWork.ExecuteInTransactionAsync(async () =>
+                {
+                    var claimed = await _unitOfWork.WorkTasks.TryClaimForEvaluationAsync(
+                        task.Id,
+                        manager.Id,
+                        now);
+                    if (!claimed)
+                    {
+                        throw new EvaluationClaimException();
+                    }
+
+                    evaluationRound = await _unitOfWork.TaskEvaluations.GetLastRoundAsync(task.Id) + 1;
+                    var evaluation = new Domain.Entity.TaskEvaluation
+                    {
+                        Id = Guid.NewGuid(),
+                        TaskId = task.Id,
+                        EvaluatorId = manager.Id,
+                        EvaluationRound = evaluationRound,
+                        ProgressPercent = request.ProgressPercent,
+                        QualityPercent = request.QualityPercent,
+                        ActualScore = decimal.Round(actualScore, 6),
+                        ConvertedScore = decimal.Round(convertedScore, 6),
+                        Decision = decision,
+                        Comment = string.IsNullOrWhiteSpace(request.Comment)
+                            ? null
+                            : request.Comment.Trim(),
+                        IsFinal = decision == EvaluationDecision.APPROVED,
+                        EvaluatedAt = now,
+                        CreatedBy = manager.Id
+                    };
+
+                    task.Status = decision == EvaluationDecision.APPROVED
+                        ? WorkTaskStatus.COMPLETED
+                        : WorkTaskStatus.REVISION_REQUIRED;
+                    task.CompletedDate = decision == EvaluationDecision.APPROVED
+                        ? DateOnly.FromDateTime(now)
+                        : task.CompletedDate;
+                    task.ModifiedDate = now;
+                    task.ModifiedBy = manager.Id;
+
+                    await _unitOfWork.TaskEvaluations.AddAsync(evaluation);
+                    await _unitOfWork.SaveChangeAsync();
+                });
+            }
+            catch (EvaluationClaimException)
+            {
+                return response.SetBadRequest(
+                    message: "Only tasks waiting for evaluation can be evaluated. The task may have been evaluated by another request.");
             }
             catch (DbUpdateException exception) when (IsEvaluationRoundConflict(exception))
             {
@@ -268,6 +286,10 @@ namespace Application.Services
             }
 
             return false;
+        }
+
+        private sealed class EvaluationClaimException : Exception
+        {
         }
     }
 }

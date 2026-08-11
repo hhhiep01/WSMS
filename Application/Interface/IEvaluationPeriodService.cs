@@ -10,5 +10,6 @@ namespace Application.Interface
         Task<ApiResponse> CreateAsync(CreateEvaluationPeriodRequest request);
         Task<ApiResponse> UpdateAsync(Guid id, UpdateEvaluationPeriodRequest request);
         Task<ApiResponse> DeleteAsync(Guid id);
+        Task<ApiResponse> LockAsync(Guid id);
     }
 }

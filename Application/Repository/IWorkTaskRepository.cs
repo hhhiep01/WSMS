@@ -11,5 +11,6 @@ namespace Application.Repository
             Guid? forcedAssigneeId = null,
             Guid? forcedOrganizationId = null,
             WorkTaskStatus? forcedStatus = null);
+        Task<bool> TryClaimForEvaluationAsync(Guid taskId, Guid evaluatorId, DateTime modifiedDate);
     }
 }

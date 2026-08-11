@@ -59,5 +59,20 @@ namespace Infrastructure.Repositories
 
             return ToPagedAsync(query, request.PageNumber, request.PageSize);
         }
+
+        public async Task<bool> TryClaimForEvaluationAsync(
+            Guid taskId,
+            Guid evaluatorId,
+            DateTime modifiedDate)
+        {
+            var affectedRows = await _db
+                .Where(x => x.Id == taskId && x.Status == WorkTaskStatus.WAITING_EVALUATION)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Status, WorkTaskStatus.REVISION_REQUIRED)
+                    .SetProperty(x => x.ModifiedBy, evaluatorId)
+                    .SetProperty(x => x.ModifiedDate, modifiedDate));
+
+            return affectedRows == 1;
+        }
     }
 }

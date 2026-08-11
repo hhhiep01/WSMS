@@ -36,10 +36,18 @@ namespace Application.Services
 
             var period = context.Period!;
             var user = context.User!;
-            var result = await GetOrCreateDraftResultAsync(period, user.Id);
+            var result = period.Status == PeriodStatus.LOCKED
+                ? await _unitOfWork.EmployeePeriodResults.GetByPeriodUserAsync(period.Id, user.Id)
+                    ?? new EmployeePeriodResult
+                    {
+                        PeriodId = period.Id,
+                        UserId = user.Id,
+                        Status = EmployeeEvaluationStatus.LOCKED
+                    }
+                : await GetOrCreateDraftResultAsync(period, user.Id);
             var scores = await CalculateScoresAsync(period.Id, user.Id);
 
-            if (result.Status == EmployeeEvaluationStatus.DRAFT)
+            if (period.Status != PeriodStatus.LOCKED && result.Status == EmployeeEvaluationStatus.DRAFT)
             {
                 result.CommonScore = scores.CommonScore;
                 result.TaskScore = scores.TaskScore;
@@ -63,6 +71,12 @@ namespace Application.Services
 
             var period = context.Period!;
             var user = context.User!;
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(period);
+            if (lockResponse != null)
+            {
+                return lockResponse;
+            }
+
             if (!request.SelfProposedRating.HasValue)
             {
                 return response.SetBadRequest(message: "Self proposed rating is required");
@@ -93,6 +107,12 @@ namespace Application.Services
 
             var period = context.Period!;
             var user = context.User!;
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(period);
+            if (lockResponse != null)
+            {
+                return lockResponse;
+            }
+
             if (!CanSubmitInPeriod(period.Status))
             {
                 return response.SetBadRequest(message: "Period result can only be submitted in ACTIVE or EVALUATING periods");
@@ -133,6 +153,132 @@ namespace Application.Services
             });
 
             return response.SetOk("Submit period result successfully");
+        }
+
+        public async Task<ApiResponse> GetSummaryAsync(
+            Guid periodId,
+            PeriodEvaluationSummaryQueryRequest request)
+        {
+            var response = new ApiResponse();
+            var accessResponse = await ValidateSummaryAccessAsync(periodId);
+            if (accessResponse.ErrorResponse != null)
+            {
+                return accessResponse.ErrorResponse;
+            }
+
+            var period = accessResponse.Period!;
+            var results = await _unitOfWork.EmployeePeriodResults.GetAllAsync(
+                x => x.PeriodId == periodId,
+                query => query.Include(x => x.User),
+                pageIndex: 1,
+                pageSize: int.MaxValue);
+
+            var filteredResults = results
+                .Where(x => !request.Status.HasValue || x.Status == request.Status.Value)
+                .Where(x => !request.Rating.HasValue
+                    || x.SelfProposedRating == request.Rating.Value
+                    || x.ManagerProposedRating == request.Rating.Value)
+                .Where(x => string.IsNullOrWhiteSpace(request.Search)
+                    || (x.User.FullName?.Contains(request.Search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false))
+                .OrderBy(x => x.User.FullName)
+                .ThenBy(x => x.UserId)
+                .ToList();
+
+            var items = filteredResults
+                .Skip((request.PageNumber - 1) * request.PageSize)
+                .Take(request.PageSize)
+                .Select(ToSummaryItemResponse)
+                .ToList();
+
+            return response.SetOk(new PeriodEvaluationSummaryResponse
+            {
+                PeriodId = period.Id,
+                PeriodName = period.Name,
+                PeriodStatus = period.Status,
+                TotalEmployees = filteredResults.Count,
+                Results = items
+            });
+        }
+
+        private async Task<PeriodResultSummaryAccess> ValidateSummaryAccessAsync(Guid periodId)
+        {
+            var access = new PeriodResultSummaryAccess();
+            var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                access.ErrorResponse = response.SetApiResponse(
+                    HttpStatusCode.Unauthorized,
+                    false,
+                    "User claim not found");
+                return access;
+            }
+
+            var manager = await _unitOfWork.UserAccounts.GetAsync(
+                x => x.Id == claim.Id,
+                query => query.Include(x => x.Role));
+            if (manager == null)
+            {
+                access.ErrorResponse = response.SetApiResponse(
+                    HttpStatusCode.Forbidden,
+                    false,
+                    "Current user was not found");
+                return access;
+            }
+
+            var roleCode = manager.Role?.Code;
+            var canViewSummary = string.Equals(roleCode, "ADMIN", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(roleCode, "TP", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(roleCode, "PP", StringComparison.OrdinalIgnoreCase);
+            if (!canViewSummary)
+            {
+                access.ErrorResponse = response.SetApiResponse(
+                    HttpStatusCode.Forbidden,
+                    false,
+                    "Only ADMIN, TP or PP can view period evaluation summary");
+                return access;
+            }
+
+            var period = await _unitOfWork.EvaluationPeriods.GetAsync(x => x.Id == periodId);
+            if (period == null)
+            {
+                access.ErrorResponse = response.SetNotFound(message: "Evaluation period not found");
+                return access;
+            }
+
+            if (!string.Equals(roleCode, "ADMIN", StringComparison.OrdinalIgnoreCase)
+                && manager.OrganizationId != period.OrganizationId)
+            {
+                access.ErrorResponse = response.SetApiResponse(
+                    HttpStatusCode.Forbidden,
+                    false,
+                    "You can only view period results in your organization");
+                return access;
+            }
+
+            access.Period = period;
+            return access;
+        }
+
+        private static PeriodEvaluationSummaryItemResponse ToSummaryItemResponse(EmployeePeriodResult result)
+        {
+            return new PeriodEvaluationSummaryItemResponse
+            {
+                UserId = result.UserId,
+                FullName = result.User.FullName,
+                CommonScore = result.CommonScore,
+                TaskScore = result.TaskScore,
+                TotalScore = result.TotalScore,
+                SelfProposedRating = result.SelfProposedRating,
+                ManagerScore = result.ManagerScore,
+                ManagerProposedRating = result.ManagerProposedRating,
+                KeyTaskAssessment = result.KeyTaskAssessment,
+                Status = result.Status
+            };
         }
 
         private async Task<PeriodResultContext> GetContextAsync(Guid periodId)
@@ -287,6 +433,12 @@ namespace Application.Services
         {
             public EvaluationPeriod? Period { get; set; }
             public UserAccount? User { get; set; }
+            public ApiResponse? ErrorResponse { get; set; }
+        }
+
+        private class PeriodResultSummaryAccess
+        {
+            public EvaluationPeriod? Period { get; set; }
             public ApiResponse? ErrorResponse { get; set; }
         }
 

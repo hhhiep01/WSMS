@@ -112,6 +112,8 @@ builder.Services.AddScoped<ITaskEvaluationService, TaskEvaluationService>();
 builder.Services.AddScoped<ICommonCriterionService, CommonCriterionService>();
 builder.Services.AddScoped<ISelfEvaluationService, SelfEvaluationService>();
 builder.Services.AddScoped<IPeriodResultService, PeriodResultService>();
+builder.Services.AddScoped<IPeriodReviewService, PeriodReviewService>();
+builder.Services.AddScoped<IReportExportService, ReportExportService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
 builder.Services.AddControllers()

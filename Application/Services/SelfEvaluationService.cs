@@ -64,6 +64,12 @@ namespace Application.Services
                 return context.ErrorResponse;
             }
 
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(context.Period!);
+            if (lockResponse != null)
+            {
+                return lockResponse;
+            }
+
             if (!CanSelfEvaluate(context.Period!.Status))
             {
                 return response.SetBadRequest(message: "Self evaluation is only allowed in ACTIVE or EVALUATING periods");

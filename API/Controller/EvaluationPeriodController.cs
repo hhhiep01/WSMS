@@ -1,5 +1,6 @@
 using Application.Interface;
 using Application.Request.EvaluationPeriod;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controller
@@ -48,6 +49,14 @@ namespace API.Controller
         {
             var result = await _service.DeleteAsync(id);
             return result.IsSuccess ? Ok(result) : NotFound(result);
+        }
+
+        [HttpPost("{id:guid}/lock")]
+        [Authorize(Roles = "ADMIN,TP")]
+        public async Task<IActionResult> Lock(Guid id)
+        {
+            var result = await _service.LockAsync(id);
+            return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
     }
 }

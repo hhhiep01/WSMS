@@ -318,6 +318,12 @@ namespace Application.Services
 
         private ApiResponse? ValidateCanModify(WorkTask task, ClaimDTO claim)
         {
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(task.Period);
+            if (lockResponse != null)
+            {
+                return lockResponse;
+            }
+
             if (task.AssigneeId != claim.Id)
             {
                 return new ApiResponse().SetApiResponse(

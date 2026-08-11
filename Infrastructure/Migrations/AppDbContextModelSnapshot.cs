@@ -230,6 +230,20 @@ namespace Infrastructure.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_deleted");
 
+                    b.Property<string>("KeyTaskAssessment")
+                        .HasColumnType("text")
+                        .HasColumnName("key_task_assessment");
+
+                    b.Property<string>("ManagerProposedRating")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("manager_proposed_rating");
+
+                    b.Property<decimal?>("ManagerScore")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("manager_score");
+
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("modified_by");
@@ -241,6 +255,14 @@ namespace Infrastructure.Migrations
                     b.Property<Guid>("PeriodId")
                         .HasColumnType("uuid")
                         .HasColumnName("period_id");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
 
                     b.Property<string>("SelfProposedRating")
                         .HasMaxLength(30)
@@ -278,6 +300,8 @@ namespace Infrastructure.Migrations
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReviewedBy");
 
                     b.HasIndex("UserId");
 
@@ -1017,6 +1041,11 @@ namespace Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Domain.Entity.UserAccount", "Reviewer")
+                        .WithMany("ReviewedPeriodResults")
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Domain.Entity.UserAccount", "User")
                         .WithMany("PeriodResults")
                         .HasForeignKey("UserId")
@@ -1024,6 +1053,8 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Period");
+
+                    b.Navigation("Reviewer");
 
                     b.Navigation("User");
                 });
@@ -1195,6 +1226,8 @@ namespace Infrastructure.Migrations
                     b.Navigation("PeriodResults");
 
                     b.Navigation("ReceivedTasks");
+
+                    b.Navigation("ReviewedPeriodResults");
 
                     b.Navigation("UploadedEvidences");
                 });

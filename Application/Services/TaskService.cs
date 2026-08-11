@@ -85,6 +85,12 @@ namespace Application.Services
                 return response.SetNotFound(message: "Evaluation period not found");
             }
 
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(period);
+            if (lockResponse != null)
+            {
+                return lockResponse;
+            }
+
             if (period.Status != PeriodStatus.ACTIVE)
             {
                 return response.SetBadRequest(message: "Only active evaluation periods can create tasks");
@@ -212,10 +218,18 @@ namespace Application.Services
                 return response.SetBadRequest(message: "User claim not found");
             }
 
-            var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
+            var task = await _unitOfWork.WorkTasks.GetAsync(
+                x => x.Id == id,
+                query => query.Include(x => x.Period));
             if (task == null)
             {
                 return response.SetNotFound(message: "Task not found");
+            }
+
+            var taskLockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(task.Period);
+            if (taskLockResponse != null)
+            {
+                return taskLockResponse;
             }
 
             var period = await _unitOfWork.EvaluationPeriods.GetAsync(
@@ -223,6 +237,12 @@ namespace Application.Services
             if (period == null)
             {
                 return response.SetBadRequest(message: "Period not found");
+            }
+
+            var requestedPeriodLockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(period);
+            if (requestedPeriodLockResponse != null)
+            {
+                return requestedPeriodLockResponse;
             }
 
             if (request.WorkTemplateId.HasValue)
@@ -273,10 +293,18 @@ namespace Application.Services
                 return response.SetBadRequest(message: "User claim not found");
             }
 
-            var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
+            var task = await _unitOfWork.WorkTasks.GetAsync(
+                x => x.Id == id,
+                query => query.Include(x => x.Period));
             if (task == null)
             {
                 return response.SetNotFound(message: "Task not found");
+            }
+
+            var taskLockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(task.Period);
+            if (taskLockResponse != null)
+            {
+                return taskLockResponse;
             }
 
             if (task.AssigneeId != claim.Id)
@@ -340,10 +368,18 @@ namespace Application.Services
         public async Task<ApiResponse> DeleteAsync(Guid id)
         {
             var response = new ApiResponse();
-            var task = await _unitOfWork.WorkTasks.GetAsync(x => x.Id == id);
+            var task = await _unitOfWork.WorkTasks.GetAsync(
+                x => x.Id == id,
+                query => query.Include(x => x.Period));
             if (task == null)
             {
                 return response.SetNotFound(message: "Task not found");
+            }
+
+            var taskLockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(task.Period);
+            if (taskLockResponse != null)
+            {
+                return taskLockResponse;
             }
 
             await _unitOfWork.WorkTasks.RemoveByIdAsync(id);
@@ -395,6 +431,12 @@ namespace Application.Services
             if (task == null)
             {
                 return response.SetNotFound(message: "Task not found");
+            }
+
+            var lockResponse = EvaluationPeriodLockPolicy.ValidateUnlocked(task.Period);
+            if (lockResponse != null)
+            {
+                return lockResponse;
             }
 
             if (actor == TaskStatusActor.Assignee && task.AssigneeId != claim.Id)

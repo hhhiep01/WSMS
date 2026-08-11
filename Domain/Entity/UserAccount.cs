@@ -18,5 +18,6 @@ namespace Domain.Entity
         public List<TaskEvaluation> PerformedEvaluations { get; set; } = [];
         public List<EmployeeCriterionScore> CriterionScores { get; set; } = [];
         public List<EmployeePeriodResult> PeriodResults { get; set; } = [];
+        public List<EmployeePeriodResult> ReviewedPeriodResults { get; set; } = [];
     }
 }
