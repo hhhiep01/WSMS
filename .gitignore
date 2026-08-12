@@ -431,6 +431,12 @@ test-results/
 # Icon must end with two \r
 Icon
 
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.production.example
+
 
 # Thumbnails
 ._*

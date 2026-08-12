@@ -26,9 +26,43 @@ using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var configuration = builder.Configuration.Get<AppSetting>();
+var configuration = builder.Configuration.Get<AppSetting>()
+    ?? throw new InvalidOperationException("Application configuration is invalid.");
+
+if (string.IsNullOrWhiteSpace(configuration.SecretToken.Value))
+{
+    throw new InvalidOperationException("SecretToken:Value must be configured.");
+}
+
+if (string.IsNullOrWhiteSpace(configuration.SecretToken.Issuer))
+{
+    throw new InvalidOperationException("SecretToken:Issuer must be configured.");
+}
+
+if (string.IsNullOrWhiteSpace(configuration.SecretToken.Audience))
+{
+    throw new InvalidOperationException("SecretToken:Audience must be configured.");
+}
+
+if (configuration.SecretToken.ExpirationMinutes <= 0)
+{
+    throw new InvalidOperationException("SecretToken:ExpirationMinutes must be greater than zero.");
+}
+
+var allowedCorsOrigins = configuration.Cors.AllowedOrigins
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .Select(origin => origin.Trim())
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (builder.Environment.IsProduction() && allowedCorsOrigins.Length == 0)
+{
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins must contain at least one origin in Production.");
+}
 
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
@@ -53,11 +87,26 @@ builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection(
 var dbConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 
+if (string.IsNullOrWhiteSpace(dbConnectionString))
+{
+    throw new InvalidOperationException(
+        "Connection string 'DefaultConnection' must not be empty.");
+}
+
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     options.UseNpgsql(dbConnectionString);
     options.ConfigureWarnings(warnings =>
         warnings.Ignore(CoreEventId.NavigationBaseIncludeIgnored));
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("ConfiguredCors", policy => policy
+        .WithOrigins(allowedCorsOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials());
 });
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -81,8 +130,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration!.SecretToken.Value)),
-            ValidateIssuer = false,
-            ValidateAudience = false
+            ValidateIssuer = true,
+            ValidIssuer = configuration.SecretToken.Issuer,
+            ValidateAudience = true,
+            ValidAudience = configuration.SecretToken.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
 
@@ -138,10 +191,13 @@ using (var scope = app.Services.CreateScope())
     await CommonCriterionSeeder.SeedAsync(dbContext, logger);
 }
 
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
-app.UseCors(p => p.SetIsOriginAllowed(origin => true).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+app.UseCors("ConfiguredCors");
 app.UseMiddleware<ValidationMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseHttpsRedirection();
@@ -149,6 +205,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
 

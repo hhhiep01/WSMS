@@ -6,9 +6,9 @@ services:
     container_name: taskmanagement-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: app_user
-      POSTGRES_PASSWORD: matkhau
-      POSTGRES_DB: app_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5433:5432"
     volumes:
@@ -26,8 +26,8 @@ services:
     container_name: taskmanagement-pgadmin
     restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@taskmanagement.com
-      PGADMIN_DEFAULT_PASSWORD: matkhau
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
     ports:
       - "5051:80"
     volumes:
@@ -38,9 +38,53 @@ services:
     networks:
       - taskmanagement-network
 
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: taskmanagement-be:local
+    container_name: taskmanagement-backend
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Include Error Detail=True
+      SecretToken__Value: ${JWT_SECRET}
+      SecretToken__Issuer: ${JWT_ISSUER}
+      SecretToken__Audience: ${JWT_AUDIENCE}
+      SecretToken__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES}
+      FileStorage__RootPath: /app/data/uploads
+      FileStorage__MaxFileSizeMb: 20
+      AllowedHosts: '*'
+      Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN}
+    ports:
+      - "8081:8080"
+    volumes:
+      - taskmanagement_uploads:/app/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - taskmanagement-network
+
+  frontend:
+    build:
+      context: ../TaskManagementFE
+      dockerfile: Dockerfile
+    image: taskmanagement-fe:local
+    container_name: taskmanagement-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - taskmanagement-network
+
 volumes:
   taskmanagement_pgdata:
   taskmanagement_pgadmin_data:
+  taskmanagement_uploads:
 
 networks:
   taskmanagement-network:

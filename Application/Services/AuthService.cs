@@ -173,7 +173,9 @@ namespace Application.Services
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha512Signature);
             var token = new JwtSecurityToken(
                 claims: claims,
-                expires: DateTime.UtcNow.AddDays(1),
+                issuer: _appSettings.SecretToken.Issuer,
+                audience: _appSettings.SecretToken.Audience,
+                expires: DateTime.UtcNow.AddMinutes(_appSettings.SecretToken.ExpirationMinutes),
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);

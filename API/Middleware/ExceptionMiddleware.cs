@@ -1,4 +1,3 @@
-﻿
 using Application.CustomExceptions;
 using Application.Response;
 using Microsoft.EntityFrameworkCore;
@@ -11,11 +10,16 @@ namespace API.Middleware
     {
         private readonly RequestDelegate _next;
         private readonly ILogger<ExceptionMiddleware> _logger;
+        private readonly IHostEnvironment _environment;
 
-        public ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddleware> logger)
+        public ExceptionMiddleware(
+            RequestDelegate next,
+            ILogger<ExceptionMiddleware> logger,
+            IHostEnvironment environment)
         {
             _next = next;
             _logger = logger;
+            _environment = environment;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -24,108 +28,101 @@ namespace API.Middleware
             {
                 await _next(context);
             }
-
             catch (DbUpdateException ex)
             {
-                // Check if the exception message indicates a foreign key violation
-                var innerMessage = ex.InnerException?.Message ?? string.Empty;
-
-                if (innerMessage.Contains("23503: insert or update on table") &&
-                    innerMessage.Contains("violates foreign key constraint"))
-                {
-                    // Handle the foreign key violation error
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    context.Response.ContentType = "application/json";
-                    ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                        statusCode: HttpStatusCode.BadRequest,
-                        isSuccess: false,
-                        message: "Foreign key constraint violation: " + ex.Message + "\n The entity id you inserted with may be not in db "
-                        );
-
-                    await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                    _logger.LogError("Foreign key constraint violation: " + ex.Message);
-                }
-                else if (innerMessage.Contains("23505") &&
-                    innerMessage.Contains("already exists"))
-                {
-                    // Handle the foreign key violation error
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    context.Response.ContentType = "application/json";
-                    ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                        statusCode: HttpStatusCode.BadRequest,
-                        isSuccess: false,
-                        message: "Foreign key constraint violation: " + ex.Message + "\n The entity id you inserted with already exists in database "
-                        );
-
-                    await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                    _logger.LogError("duplicate key value violates unique constraint: " + ex.Message + innerMessage);
-                }
-                else if (innerMessage.Contains("23503") &&
-                    innerMessage.Contains("still referenced"))
-                {
-                    // Handle the foreign key violation error
-                    context.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    context.Response.ContentType = "application/json";
-                    ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                        statusCode: HttpStatusCode.BadRequest,
-                        isSuccess: false,
-                        message: innerMessage
-                        );
-
-                    await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                    _logger.LogError("duplicate key value violates unique constraint: " + ex.Message + innerMessage);
-                }
-                else
-                {
-                    // Handle other PostgreSQL exceptions as needed
-                    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-                    await context.Response.WriteAsync("Database error: " + ex.Message);
-                    _logger.LogError("Database error: " + ex.Message);
-                }
+                await HandleDatabaseExceptionAsync(context, ex);
             }
             catch (NotFoundException ex)
             {
-                ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                       statusCode: HttpStatusCode.NotFound,
-                       isSuccess: false,
-                       message: $"message: {ex.Message}  detail:  {ex.InnerException?.Message}"
-                       );
-
-                await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                _logger.LogError("NotFound error: " + ex.Message);
+                await WriteBusinessErrorAsync(context, HttpStatusCode.NotFound, ex, "Not found.");
             }
             catch (NotMatchException ex)
             {
-                ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                       statusCode: HttpStatusCode.Conflict,
-                       isSuccess: false,
-                       message: $"message: {ex.Message}  detail:  {ex.InnerException?.Message}"
-                       );
-
-                await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                _logger.LogError("NotMatch error: " + ex.Message);
+                await WriteBusinessErrorAsync(context, HttpStatusCode.Conflict, ex, "Request does not match.");
             }
             catch (ConflictException ex)
             {
-                ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                       statusCode: HttpStatusCode.NotFound,
-                       isSuccess: false,
-                       message: $"message: {ex.Message}  detail:  {ex.InnerException?.Message}"
-                       );
-
-                await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
-                _logger.LogError("Conflict error: " + ex.Message);
+                await WriteBusinessErrorAsync(context, HttpStatusCode.NotFound, ex, "Conflict occurred.");
             }
             catch (Exception ex)
             {
-                ApiResponse apiResponse = new ApiResponse().SetApiResponse(
-                       statusCode: HttpStatusCode.BadRequest,
-                       isSuccess: false,
-                       message: $"message: {ex.Message}  detail:  {ex.InnerException?.Message}"
-                       );
-
-                await context.Response.WriteAsync(JsonConvert.SerializeObject(apiResponse));
+                _logger.LogError(ex, "Unhandled exception while processing request.");
+                await WriteErrorAsync(
+                    context,
+                    HttpStatusCode.InternalServerError,
+                    _environment.IsDevelopment()
+                        ? $"message: {ex.Message}  detail:  {ex.InnerException?.Message}"
+                        : "An unexpected error occurred.");
             }
+        }
+
+        private async Task HandleDatabaseExceptionAsync(HttpContext context, DbUpdateException exception)
+        {
+            var innerMessage = exception.InnerException?.Message ?? string.Empty;
+
+            if (innerMessage.Contains("23503: insert or update on table")
+                && innerMessage.Contains("violates foreign key constraint"))
+            {
+                _logger.LogError(exception, "Foreign key constraint violation.");
+                await WriteErrorAsync(
+                    context,
+                    HttpStatusCode.BadRequest,
+                    "Foreign key constraint violation.");
+                return;
+            }
+
+            if (innerMessage.Contains("23505") && innerMessage.Contains("already exists"))
+            {
+                _logger.LogError(exception, "Duplicate key value violates unique constraint.");
+                await WriteErrorAsync(
+                    context,
+                    HttpStatusCode.BadRequest,
+                    "A record with the same unique value already exists.");
+                return;
+            }
+
+            if (innerMessage.Contains("23503") && innerMessage.Contains("still referenced"))
+            {
+                _logger.LogError(exception, "Referenced entity cannot be deleted.");
+                await WriteErrorAsync(
+                    context,
+                    HttpStatusCode.BadRequest,
+                    "The record cannot be deleted because it is still referenced.");
+                return;
+            }
+
+            _logger.LogError(exception, "Database error while processing request.");
+            await WriteErrorAsync(
+                context,
+                HttpStatusCode.InternalServerError,
+                _environment.IsDevelopment()
+                    ? "Database error: " + exception.Message
+                    : "An unexpected error occurred.");
+        }
+
+        private async Task WriteBusinessErrorAsync(
+            HttpContext context,
+            HttpStatusCode statusCode,
+            Exception exception,
+            string productionMessage)
+        {
+            _logger.LogError(exception, "Application exception while processing request.");
+            var message = _environment.IsDevelopment()
+                ? $"message: {exception.Message}  detail:  {exception.InnerException?.Message}"
+                : productionMessage;
+
+            await WriteErrorAsync(context, statusCode, message);
+        }
+
+        private static async Task WriteErrorAsync(
+            HttpContext context,
+            HttpStatusCode statusCode,
+            string message)
+        {
+            context.Response.StatusCode = (int)statusCode;
+            context.Response.ContentType = "application/json";
+            var response = new ApiResponse().SetApiResponse(statusCode, false, message);
+            await context.Response.WriteAsync(JsonConvert.SerializeObject(response));
         }
     }
 }

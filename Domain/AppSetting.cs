@@ -5,14 +5,13 @@ namespace Domain
         public ConnectionStrings ConnectionStrings { get; set; } = new();
         public Logging Logging { get; set; } = new();
         public SecretToken SecretToken { get; set; } = new();
+        public Cors Cors { get; set; } = new();
         public string AllowedHosts { get; set; } = "*";
     }
 
     public class ConnectionStrings
     {
         public string DefaultConnection { get; set; } = string.Empty;
-        public string LocalDockerConnection { get; set; } = string.Empty;
-        public string DockerConnection { get; set; } = string.Empty;
     }
 
     public class Logging
@@ -29,5 +28,13 @@ namespace Domain
     public class SecretToken
     {
         public string Value { get; set; } = string.Empty;
+        public string Issuer { get; set; } = string.Empty;
+        public string Audience { get; set; } = string.Empty;
+        public int ExpirationMinutes { get; set; }
+    }
+
+    public class Cors
+    {
+        public string[] AllowedOrigins { get; set; } = [];
     }
 }
