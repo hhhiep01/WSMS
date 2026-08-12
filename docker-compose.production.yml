@@ -50,7 +50,7 @@ services:
 
   frontend:
     build:
-      context: ../TaskManagementFE
+      context: ../frontend
       dockerfile: Dockerfile
     image: taskmanagement-fe:production
     container_name: taskmanagement-production-frontend
