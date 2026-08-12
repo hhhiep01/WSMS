@@ -1,5 +1,6 @@
 using Application.Interface;
 using Application.Request.UserAccount;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controller
@@ -27,6 +28,14 @@ namespace API.Controller
         {
             var result = await _service.LoginAsync(user);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize]
+        [HttpPost("change-password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+        {
+            var result = await _service.ChangePasswordAsync(request);
+            return StatusCode((int)result.StatusCode, result);
         }
 
         [HttpPost("verification")]

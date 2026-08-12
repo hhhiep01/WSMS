@@ -202,6 +202,7 @@ app.UseMiddleware<ValidationMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseMiddleware<AccountSecurityMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

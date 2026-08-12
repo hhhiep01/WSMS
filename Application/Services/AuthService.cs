@@ -2,12 +2,14 @@ using Application.Interface;
 using Application.Common;
 using Application.Request.UserAccount;
 using Application.Response;
+using Application.Response.UserAccount;
 using Domain;
 using Domain.Entity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Net;
 using System.Security.Cryptography;
 
 namespace Application.Services
@@ -16,11 +18,16 @@ namespace Application.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly AppSetting _appSettings;
+        private readonly IClaimService _claimService;
 
-        public AuthService(IUnitOfWork unitOfWork, AppSetting appSettings)
+        public AuthService(
+            IUnitOfWork unitOfWork,
+            AppSetting appSettings,
+            IClaimService claimService)
         {
             _unitOfWork = unitOfWork;
             _appSettings = appSettings;
+            _claimService = claimService;
         }
 
         public async Task<ApiResponse> RegisterAsync(UserRegisterRequest userRequest)
@@ -45,9 +52,15 @@ namespace Application.Services
                 {
                     return response.SetBadRequest(message: "Role not found");
                 }
+
+                if (!string.Equals(role.Code, "NV", StringComparison.OrdinalIgnoreCase))
+                {
+                    return response.SetBadRequest(
+                        message: "Public registration only supports the NV role");
+                }
             }
 
-            CreatePasswordHash(userRequest.Password, out var passwordHash, out var passwordSalt);
+            PasswordHasher.CreateHash(userRequest.Password, out var passwordHash, out var passwordSalt);
 
             var user = new UserAccount
             {
@@ -55,7 +68,10 @@ namespace Application.Services
                 PasswordSalt = passwordSalt,
                 Email = userRequest.Email,
                 FullName = userRequest.FullName,
-                RoleId = userRequest.RoleId
+                RoleId = userRequest.RoleId,
+                MustChangePassword = false,
+                PasswordChangedAt = null,
+                TokenVersion = 0
             };
 
             await _unitOfWork.UserAccounts.AddAsync(user);
@@ -84,15 +100,90 @@ namespace Application.Services
         {
             var response = new ApiResponse();
             var account = await _unitOfWork.UserAccounts.GetAsync(
-                x => x.Email == request.UserEmail,
+                x => x.Email == request.UserEmail && !x.IsDeleted,
                 query => query.Include(x => x.Role));
 
-            if (account == null || !VerifyPasswordHash(request.Password, account.PasswordHash, account.PasswordSalt))
+            if (account == null
+                || !PasswordHasher.Verify(request.Password, account.PasswordHash, account.PasswordSalt))
             {
                 return response.SetBadRequest(message: "Email or password is wrong");
             }
 
-            return response.SetOk(CreateToken(account));
+            return response.SetOk(new LoginResponse
+            {
+                Token = CreateToken(account),
+                MustChangePassword = account.MustChangePassword
+            });
+        }
+
+        public async Task<ApiResponse> ChangePasswordAsync(ChangePasswordRequest request)
+        {
+            var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetApiResponse(
+                    HttpStatusCode.Unauthorized,
+                    false,
+                    "User claim not found");
+            }
+
+            var account = await _unitOfWork.UserAccounts.GetAsync(
+                x => x.Id == claim.Id && !x.IsDeleted);
+            if (account == null)
+            {
+                return response.SetApiResponse(
+                    HttpStatusCode.Forbidden,
+                    false,
+                    "Account is not available");
+            }
+
+            if (!PasswordHasher.Verify(
+                request.CurrentPassword,
+                account.PasswordHash,
+                account.PasswordSalt))
+            {
+                return response.SetBadRequest(message: "Current password is incorrect");
+            }
+
+            if (PasswordHasher.Verify(
+                request.NewPassword,
+                account.PasswordHash,
+                account.PasswordSalt))
+            {
+                return response.SetBadRequest(
+                    message: "New password must be different from current password");
+            }
+
+            PasswordHasher.CreateHash(
+                request.NewPassword,
+                out var passwordHash,
+                out var passwordSalt);
+            account.PasswordHash = passwordHash;
+            account.PasswordSalt = passwordSalt;
+            account.MustChangePassword = false;
+            account.PasswordChangedAt = VietnamTime.Now;
+            account.TokenVersion++;
+            account.ModifiedDate = VietnamTime.Now;
+            account.ModifiedBy = account.Id;
+
+            try
+            {
+                await _unitOfWork.SaveChangeAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return response.SetApiResponse(
+                    HttpStatusCode.Conflict,
+                    false,
+                    "Password was changed by another request. Please log in again.");
+            }
+
+            return response.SetOk("Change password successfully");
         }
 
         public async Task<ApiResponse> VerifyEmailAsync(Guid userId, string verificationCode)
@@ -166,6 +257,7 @@ namespace Application.Services
                 new Claim("Email", user.Email ?? string.Empty),
                 new Claim("UserId", user.Id.ToString()),
                 new Claim("FullName", fullName),
+                new Claim("TokenVersion", user.TokenVersion.ToString()),
                 new Claim(ClaimTypes.Name, fullName)
             ];
 
@@ -179,20 +271,6 @@ namespace Application.Services
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);
-        }
-
-        private static void CreatePasswordHash(string password, out byte[] passwordHash, out byte[] passwordSalt)
-        {
-            using var hmac = new HMACSHA512();
-            passwordSalt = hmac.Key;
-            passwordHash = hmac.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
-        }
-
-        private static bool VerifyPasswordHash(string password, byte[] passwordHash, byte[] passwordSalt)
-        {
-            using var hmac = new HMACSHA512(passwordSalt);
-            var computedHash = hmac.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
-            return computedHash.SequenceEqual(passwordHash);
         }
 
         private static string GenerateVerificationCode()

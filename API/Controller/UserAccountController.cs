@@ -1,5 +1,6 @@
 using Application.Interface;
 using Application.Request.UserAccount;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controller
@@ -29,11 +30,22 @@ namespace API.Controller
             return result.IsSuccess ? Ok(result) : NotFound(result);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateUserAccountRequest request)
         {
             var result = await _service.CreateAsync(request);
             return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("{userId:guid}/reset-password")]
+        public async Task<IActionResult> ResetPassword(
+            Guid userId,
+            [FromBody] ResetPasswordRequest request)
+        {
+            var result = await _service.ResetPasswordAsync(userId, request);
+            return StatusCode((int)result.StatusCode, result);
         }
 
         [HttpPut("{id:guid}")]

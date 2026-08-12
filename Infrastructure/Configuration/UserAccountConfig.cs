@@ -23,6 +23,20 @@ namespace Infrastructure.Configuration
 
             builder.Property(x => x.OrganizationId)
                 .HasColumnName("organization_id");
+
+            builder.Property(x => x.MustChangePassword)
+                .HasColumnName("must_change_password")
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            builder.Property(x => x.PasswordChangedAt)
+                .HasColumnName("password_changed_at");
+
+            builder.Property(x => x.TokenVersion)
+                .HasColumnName("token_version")
+                .HasDefaultValue(0)
+                .IsConcurrencyToken()
+                .IsRequired();
         }
     }
 }

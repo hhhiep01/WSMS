@@ -10,6 +10,8 @@ namespace Application.Response.UserAccount
         public string? Email { get; set; }
         public RoleResponse? Role { get; set; }
         public OrganizationResponse? Organization { get; set; }
+        public bool MustChangePassword { get; set; }
+        public DateTime? PasswordChangedAt { get; set; }
         public DateTime? CreatedDate { get; set; }
         public DateTime? ModifiedDate { get; set; }
 
@@ -22,6 +24,8 @@ namespace Application.Response.UserAccount
                 Email = user.Email,
                 Role = user.Role == null ? null : RoleResponse.FromEntity(user.Role),
                 Organization = user.Organization == null ? null : OrganizationResponse.FromEntity(user.Organization),
+                MustChangePassword = user.MustChangePassword,
+                PasswordChangedAt = user.PasswordChangedAt,
                 CreatedDate = user.CreatedDate,
                 ModifiedDate = user.ModifiedDate
             };

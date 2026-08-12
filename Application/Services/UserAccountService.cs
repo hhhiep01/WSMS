@@ -6,7 +6,7 @@ using Application.Response.UserAccount;
 using AutoMapper;
 using Domain.Entity;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
+using System.Net;
 
 namespace Application.Services
 {
@@ -59,7 +59,7 @@ namespace Application.Services
                 return response.SetBadRequest(message: "You don't have permission to create account");
             }
 
-            if (!IsAllowedToCreateAccount(claim.Role))
+            if (!IsAdmin(claim.Role))
             {
                 return response.SetBadRequest(message: "You don't have permission to create account");
             }
@@ -91,14 +91,77 @@ namespace Application.Services
             }
 
             var user = _mapper.Map<UserAccount>(request);
-            CreatePasswordHash(request.Password, out var passwordHash, out var passwordSalt);
+            PasswordHasher.CreateHash(request.Password, out var passwordHash, out var passwordSalt);
             user.PasswordHash = passwordHash;
             user.PasswordSalt = passwordSalt;
+            user.MustChangePassword = true;
+            user.PasswordChangedAt = null;
+            user.TokenVersion = 0;
 
             await _unitOfWork.UserAccounts.AddAsync(user);
             await _unitOfWork.SaveChangeAsync();
 
             return response.SetOk("Create user account successfully");
+        }
+
+        public async Task<ApiResponse> ResetPasswordAsync(
+            Guid userId,
+            ResetPasswordRequest request)
+        {
+            var response = new ApiResponse();
+            ClaimDTO claim;
+            try
+            {
+                claim = _claimService.GetUserClaim();
+            }
+            catch
+            {
+                return response.SetApiResponse(
+                    HttpStatusCode.Unauthorized,
+                    false,
+                    "User claim not found");
+            }
+
+            if (!IsAdmin(claim.Role))
+            {
+                return response.SetApiResponse(
+                    HttpStatusCode.Forbidden,
+                    false,
+                    "Only ADMIN can reset passwords");
+            }
+
+            var user = await _unitOfWork.UserAccounts.GetAsync(
+                x => x.Id == userId && !x.IsDeleted);
+            if (user == null)
+            {
+                return response.SetNotFound(message: "User not found");
+            }
+
+            PasswordHasher.CreateHash(
+                request.NewPassword,
+                out var passwordHash,
+                out var passwordSalt);
+            user.PasswordHash = passwordHash;
+            user.PasswordSalt = passwordSalt;
+            user.MustChangePassword = true;
+            user.PasswordChangedAt = null;
+            user.TokenVersion++;
+            user.ModifiedDate = VietnamTime.Now;
+            user.ModifiedBy = claim.Id;
+
+            try
+            {
+                await _unitOfWork.SaveChangeAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return response.SetApiResponse(
+                    HttpStatusCode.Conflict,
+                    false,
+                    "Password was reset by another request. Please retry.");
+            }
+
+            return response.SetOk("Reset password successfully");
         }
 
         public async Task<ApiResponse> UpdateAsync(Guid id, UpdateUserAccountRequest request)
@@ -179,17 +242,9 @@ namespace Application.Services
                 : null;
         }
 
-        private static bool IsAllowedToCreateAccount(string? role)
+        private static bool IsAdmin(string? role)
         {
-            return string.Equals(role, "ADMIN", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(role, "TP", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static void CreatePasswordHash(string password, out byte[] passwordHash, out byte[] passwordSalt)
-        {
-            using var hmac = new HMACSHA512();
-            passwordSalt = hmac.Key;
-            passwordHash = hmac.ComputeHash(System.Text.Encoding.UTF8.GetBytes(password));
+            return string.Equals(role, "ADMIN", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
