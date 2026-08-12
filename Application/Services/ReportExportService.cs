@@ -138,7 +138,9 @@ namespace Application.Services
 
             var result = await _unitOfWork.EmployeePeriodResults.GetAsync(
                 x => x.PeriodId == periodId && x.UserId == userId.Value,
-                query => query.Include(x => x.User).Include(x => x.Reviewer));
+                query => query
+                    .Include(x => x.User).ThenInclude(x => x.Organization)
+                    .Include(x => x.Reviewer));
             if (result == null)
             {
                 access.ErrorResponse = response.SetNotFound(message: "Employee period result not found");
@@ -161,7 +163,10 @@ namespace Application.Services
         {
             return await _unitOfWork.WorkTasks.GetAllAsync(
                 x => x.PeriodId == periodId && x.AssigneeId == userId,
-                query => query.Include(x => x.Evaluations).ThenInclude(x => x.Evaluator),
+                query => query
+                    .Include(x => x.Evaluations).ThenInclude(x => x.Evaluator)
+                    .Include(x => x.WorkTemplate).ThenInclude(x => x!.WorkCategory)
+                    .Include(x => x.Evidences),
                 pageIndex: 1,
                 pageSize: int.MaxValue);
         }
@@ -173,6 +178,12 @@ namespace Application.Services
             List<CommonCriterion> criteria,
             List<WorkTask> tasks)
         {
+            return BuildTemplateLikeEmployeeWorkbook(period, result, scores, criteria, tasks);
+            /*
+             * The legacy inline layout remains below as a reference while the
+             * customer workbook template is not available in this repository.
+             */
+            #pragma warning disable CS0162
             var workbook = new XLWorkbook();
             var sheet = workbook.Worksheets.Add("Đánh giá chi tiết");
             ConfigureSheet(sheet);
@@ -252,6 +263,133 @@ namespace Application.Services
 
             FormatWorksheet(sheet, 14);
             return workbook;
+            #pragma warning restore CS0162
+        }
+
+        private static XLWorkbook BuildTemplateLikeEmployeeWorkbook(
+            EvaluationPeriod period,
+            EmployeePeriodResult result,
+            List<EmployeeCriterionScore> scores,
+            List<CommonCriterion> criteria,
+            List<WorkTask> tasks)
+        {
+            var workbook = new XLWorkbook();
+            BuildKpiSheet(workbook, period, result, tasks);
+            BuildSelfEvaluationSheet(workbook, period, result, scores, criteria);
+            return workbook;
+        }
+
+        private static void BuildKpiSheet(
+            XLWorkbook workbook,
+            EvaluationPeriod period,
+            EmployeePeriodResult result,
+            List<WorkTask> tasks)
+        {
+            var sheet = workbook.Worksheets.Add("BẢNG KPI");
+            ConfigureSheet(sheet);
+            var row = 1;
+            sheet.Cell(row, 1).Value = "BẢNG KPI KẾT QUẢ THỰC HIỆN NHIỆM VỤ";
+            MergeTitle(sheet, row++, 1, 16);
+            WriteInfo(sheet, ref row, "Họ và tên", result.User.FullName);
+            WriteInfo(sheet, ref row, "Đơn vị công tác", result.User.Organization?.Name);
+            WriteInfo(sheet, ref row, "Kỳ đánh giá", period.Name);
+            row++;
+            WriteHeader(sheet, row++,
+                "STT", "Nhóm công việc", "Tên công việc / Nội dung công việc", "Kết quả đầu ra",
+                "Loại công việc", "Ngày giao", "Hạn hoàn thành", "Ngày hoàn thành", "Điểm chuẩn",
+                "Hệ số độ khó", "Tiến độ", "Chất lượng", "Điểm thực hiện", "Điểm quy đổi",
+                "Minh chứng / Văn bản liên quan", "Trạng thái");
+
+            var number = 1;
+            foreach (var task in tasks.OrderBy(x => x.AssignedDate).ThenBy(x => x.Title))
+            {
+                var evaluation = FinalEvaluation(task);
+                var evidence = string.Join("; ", task.Evidences
+                    .Select(x => x.Description ?? x.DocumentNumber ?? x.FileName)
+                    .Where(x => !string.IsNullOrWhiteSpace(x)));
+                sheet.Cell(row, 1).Value = number++;
+                sheet.Cell(row, 2).Value = task.WorkTemplate?.WorkCategory?.Name;
+                sheet.Cell(row, 3).Value = task.Title;
+                sheet.Cell(row, 4).Value = task.ExpectedOutput;
+                sheet.Cell(row, 5).Value = WorkTypeLabel(task.WorkType);
+                sheet.Cell(row, 6).Value = task.AssignedDate.ToDateTime(TimeOnly.MinValue);
+                sheet.Cell(row, 7).Value = task.DueDate.ToDateTime(TimeOnly.MinValue);
+                sheet.Cell(row, 8).Value = task.CompletedDate?.ToDateTime(TimeOnly.MinValue);
+                sheet.Cell(row, 9).Value = task.BaseScore;
+                sheet.Cell(row, 10).Value = task.DifficultyPercent / 100m;
+                sheet.Cell(row, 11).Value = evaluation?.ProgressPercent ?? task.ProgressPercent;
+                sheet.Cell(row, 12).Value = evaluation?.QualityPercent;
+                sheet.Cell(row, 13).Value = evaluation?.ActualScore;
+                sheet.Cell(row, 14).Value = evaluation?.ConvertedScore;
+                sheet.Cell(row, 15).Value = evidence;
+                sheet.Cell(row, 16).Value = TaskStatusLabel(task.Status);
+                row++;
+            }
+
+            row++;
+            WriteSummaryRow(sheet, row, "B. KẾT QUẢ THỰC HIỆN NHIỆM VỤ ĐƯỢC GIAO", result.TaskScore, TaskMaxScore, 16);
+            FormatWorksheet(sheet, 16);
+        }
+
+        private static void BuildSelfEvaluationSheet(
+            XLWorkbook workbook,
+            EvaluationPeriod period,
+            EmployeePeriodResult result,
+            List<EmployeeCriterionScore> scores,
+            List<CommonCriterion> criteria)
+        {
+            var sheet = workbook.Worksheets.Add("BẢN TỰ ĐÁNH GIÁ, XẾP LOẠI");
+            ConfigureSheet(sheet);
+            var row = 1;
+            sheet.Cell(row, 1).Value = "SỞ XÂY DỰNG THÀNH PHỐ HỒ CHÍ MINH";
+            sheet.Cell(row++, 4).Value = "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM";
+            sheet.Cell(row, 1).Value = "TRUNG TÂM QUẢN LÝ ĐƯỜNG THỦY";
+            sheet.Cell(row++, 4).Value = "Độc lập - Tự do - Hạnh phúc";
+            row++;
+            sheet.Cell(row, 1).Value = "BẢN TỰ ĐÁNH GIÁ, XẾP LOẠI CỦA CÁ NHÂN";
+            MergeTitle(sheet, row++, 1, 6);
+            WriteInfo(sheet, ref row, "Họ và tên", result.User.FullName);
+            WriteInfo(sheet, ref row, "Chức vụ", string.Empty);
+            WriteInfo(sheet, ref row, "Đơn vị công tác", result.User.Organization?.Name);
+            WriteInfo(sheet, ref row, "Kỳ đánh giá", period.Name);
+            row++;
+
+            sheet.Cell(row, 1).Value = "I. TỰ ĐÁNH GIÁ KẾT QUẢ THỰC HIỆN NHIỆM VỤ";
+            MergeSection(sheet, row++, 1, 6);
+            sheet.Cell(row, 1).Value = "A. NHÓM TIÊU CHÍ CHUNG - 30 ĐIỂM";
+            MergeSection(sheet, row++, 1, 6);
+            WriteHeader(sheet, row++, "STT", "Mã / Nội dung tiêu chí", "Điểm tối đa", "Đảm bảo / Không đảm bảo", "Điểm tự đánh giá", "Ghi chú");
+
+            var scoreById = scores.ToDictionary(x => x.CriterionId);
+            var criteriaByParent = criteria
+                .Where(x => x.ParentId.HasValue)
+                .GroupBy(x => x.ParentId!.Value)
+                .ToDictionary(x => x.Key, x => x.OrderBy(c => c.SortOrder).ThenBy(c => c.Code).ToList());
+            var itemNumber = 1;
+            foreach (var criterion in criteria.Where(x => !x.ParentId.HasValue).OrderBy(x => x.SortOrder).ThenBy(x => x.Code))
+            {
+                WriteCriterionRows(sheet, ref row, criterion, criteriaByParent, scoreById, ref itemNumber);
+            }
+
+            row++;
+            WriteSummaryRow(sheet, row++, "Tổng A", result.CommonScore, CommonMaxScore, 6);
+            WriteSummaryRow(sheet, row++, "B. KẾT QUẢ THỰC HIỆN NHIỆM VỤ ĐƯỢC GIAO", result.TaskScore, TaskMaxScore, 6);
+            WriteSummaryRow(sheet, row++, "TỔNG ĐIỂM A + B", result.TotalScore, TotalMaxScore, 6);
+
+            row++;
+            sheet.Cell(row, 1).Value = "II. TỰ ĐỀ XUẤT XẾP LOẠI MỨC CHẤT LƯỢNG";
+            MergeSection(sheet, row++, 1, 6);
+            WriteInfo(sheet, ref row, "Xếp loại tự đề xuất", RatingLabel(result.SelfProposedRating));
+
+            row++;
+            sheet.Cell(row, 1).Value = "III. NHẬN XÉT, ĐÁNH GIÁ CỦA CẤP CÓ THẨM QUYỀN";
+            MergeSection(sheet, row++, 1, 6);
+            WriteInfo(sheet, ref row, "Điểm quản lý", result.ManagerScore?.ToString("0.00", CultureInfo.InvariantCulture));
+            WriteInfo(sheet, ref row, "Xếp loại quản lý", RatingLabel(result.ManagerProposedRating));
+            WriteInfo(sheet, ref row, "Đánh giá nhiệm vụ then chốt", result.KeyTaskAssessment);
+            WriteInfo(sheet, ref row, "Người đánh giá", result.Reviewer?.FullName);
+            WriteInfo(sheet, ref row, "Thời gian đánh giá", result.ReviewedAt?.ToString("dd/MM/yyyy HH:mm"));
+            FormatWorksheet(sheet, 6);
         }
 
         private static XLWorkbook BuildSummaryWorkbook(EvaluationPeriod period, List<EmployeePeriodResult> results)
@@ -419,6 +557,10 @@ namespace Application.Services
                 if (cell.DataType == XLDataType.Number)
                 {
                     cell.Style.NumberFormat.Format = "0.00";
+                }
+                else if (cell.DataType == XLDataType.DateTime)
+                {
+                    cell.Style.NumberFormat.Format = "dd/MM/yyyy";
                 }
             }
         }

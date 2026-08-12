@@ -12,6 +12,7 @@ using FluentValidation.AspNetCore;
 using FluentValidation;
 using Infrastructure;
 using Infrastructure.Services;
+using Infrastructure.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -114,6 +115,7 @@ builder.Services.AddScoped<ISelfEvaluationService, SelfEvaluationService>();
 builder.Services.AddScoped<IPeriodResultService, PeriodResultService>();
 builder.Services.AddScoped<IPeriodReviewService, PeriodReviewService>();
 builder.Services.AddScoped<IReportExportService, ReportExportService>();
+builder.Services.AddScoped<IPersonalDashboardService, PersonalDashboardService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
 builder.Services.AddControllers()
@@ -127,6 +129,14 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("CommonCriterionSeeder");
+    await CommonCriterionSeeder.SeedAsync(dbContext, logger);
+}
 
 app.UseSwagger();
 app.UseSwaggerUI();

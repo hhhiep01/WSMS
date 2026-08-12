@@ -32,7 +32,7 @@ namespace Application.Services
         public async Task<ApiResponse> GetByIdAsync(Guid id)
         {
             var response = new ApiResponse();
-            var organization = await _unitOfWork.Organizations.GetAsync(x => x.Id == id);
+            var organization = await _unitOfWork.Organizations.GetWithParentAsync(id);
 
             return organization == null
                 ? response.SetNotFound(message: "Organization not found")
@@ -50,6 +50,12 @@ namespace Application.Services
             if (string.IsNullOrWhiteSpace(request.Name))
             {
                 return response.SetBadRequest(message: "Organization name is required");
+            }
+
+            var parentValidation = await ValidateParentAsync(request.ParentId, null);
+            if (parentValidation != null)
+            {
+                return response.SetBadRequest(message: parentValidation);
             }
 
             var organizationCode = request.Code.Trim();
@@ -89,6 +95,12 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Organization name is required");
             }
 
+            var parentValidation = await ValidateParentAsync(request.ParentId, id);
+            if (parentValidation != null)
+            {
+                return response.SetBadRequest(message: parentValidation);
+            }
+
             var organizationCode = request.Code.Trim();
             var organizationName = request.Name.Trim();
             var existingOrganization = await _unitOfWork.Organizations.GetAsync(
@@ -116,6 +128,12 @@ namespace Application.Services
                 return response.SetNotFound(message: "Organization not found");
             }
 
+            var hasChildren = await _unitOfWork.Organizations.GetAsync(x => x.ParentId == id);
+            if (hasChildren != null)
+            {
+                return response.SetBadRequest(message: "Organization has child organizations and cannot be deleted");
+            }
+
             var hasUsers = await _unitOfWork.UserAccounts.GetAsync(x => x.OrganizationId == id);
             if (hasUsers != null)
             {
@@ -126,6 +144,50 @@ namespace Application.Services
             await _unitOfWork.SaveChangeAsync();
 
             return response.SetOk("Delete organization successfully");
+        }
+
+        private async Task<string?> ValidateParentAsync(Guid? parentId, Guid? organizationId)
+        {
+            if (!parentId.HasValue)
+            {
+                return null;
+            }
+
+            if (organizationId.HasValue && parentId.Value == organizationId.Value)
+            {
+                return "Organization cannot be its own parent";
+            }
+
+            var parent = await _unitOfWork.Organizations.GetAsync(x => x.Id == parentId.Value);
+            if (parent == null)
+            {
+                return "Parent organization not found";
+            }
+
+            if (!organizationId.HasValue)
+            {
+                return null;
+            }
+
+            var visitedIds = new HashSet<Guid> { organizationId.Value };
+            var currentParentId = parentId;
+            while (currentParentId.HasValue)
+            {
+                if (!visitedIds.Add(currentParentId.Value))
+                {
+                    return "Organization hierarchy cannot contain a cycle";
+                }
+
+                var currentParent = await _unitOfWork.Organizations.GetAsync(x => x.Id == currentParentId.Value);
+                if (currentParent == null)
+                {
+                    return "Parent organization not found";
+                }
+
+                currentParentId = currentParent.ParentId;
+            }
+
+            return null;
         }
     }
 }

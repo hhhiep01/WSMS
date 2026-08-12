@@ -28,6 +28,16 @@ namespace Infrastructure.Configuration
                 .IsRequired()
                 .HasMaxLength(255);
 
+            builder.Property(x => x.ParentId)
+                .HasColumnName("parent_id");
+
+            builder.HasIndex(x => x.ParentId);
+
+            builder.HasOne(x => x.Parent)
+                .WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.Property(x => x.IsDeleted)
                 .HasColumnName("is_deleted")
                 .IsRequired()

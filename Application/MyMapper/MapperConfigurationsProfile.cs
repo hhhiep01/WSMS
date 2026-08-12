@@ -127,10 +127,13 @@ namespace Application.MyMapper
                 .ForMember(dest => dest.CreatedBy, opt => opt.Ignore())
                 .ForMember(dest => dest.ModifiedBy, opt => opt.Ignore())
                 .ForMember(dest => dest.IsDeleted, opt => opt.Ignore());
-            CreateMap<Organization, OrganizationResponse>();
+            CreateMap<Organization, OrganizationResponse>()
+                .ForMember(dest => dest.ParentName, opt => opt.MapFrom(src => src.Parent == null ? null : src.Parent.Name));
             CreateMap<CreateOrganizationRequest, Organization>()
                 .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code.Trim()))
                 .ForMember(dest => dest.Name, opt => opt.MapFrom(src => src.Name.Trim()))
+                .ForMember(dest => dest.Parent, opt => opt.Ignore())
+                .ForMember(dest => dest.Children, opt => opt.Ignore())
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.UserAccounts, opt => opt.Ignore())
                 .ForMember(dest => dest.EvaluationPeriods, opt => opt.Ignore())
@@ -144,6 +147,8 @@ namespace Application.MyMapper
             CreateMap<UpdateOrganizationRequest, Organization>()
                 .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code.Trim()))
                 .ForMember(dest => dest.Name, opt => opt.MapFrom(src => src.Name.Trim()))
+                .ForMember(dest => dest.Parent, opt => opt.Ignore())
+                .ForMember(dest => dest.Children, opt => opt.Ignore())
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.UserAccounts, opt => opt.Ignore())
                 .ForMember(dest => dest.EvaluationPeriods, opt => opt.Ignore())

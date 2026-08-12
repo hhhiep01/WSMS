@@ -15,6 +15,7 @@ namespace Infrastructure.Repositories
         {
             var search = request.Search?.Trim().ToLower();
             var query = _db.AsNoTracking()
+                .Include(x => x.Parent)
                 .Where(x => string.IsNullOrEmpty(search)
                     || x.Code.ToLower().Contains(search)
                     || x.Name.ToLower().Contains(search))
@@ -22,6 +23,13 @@ namespace Infrastructure.Repositories
                 .ThenBy(x => x.Id);
 
             return ToPagedAsync(query, request.PageNumber, request.PageSize);
+        }
+
+        public Task<Organization?> GetWithParentAsync(Guid id)
+        {
+            return _db
+                .Include(x => x.Parent)
+                .FirstOrDefaultAsync(x => x.Id == id);
         }
     }
 }
