@@ -186,7 +186,12 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+    var loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+
+    var adminLogger = loggerFactory.CreateLogger("AdminAccountSeeder");
+    await AdminAccountSeeder.SeedAsync(dbContext, adminLogger);
+
+    var logger = loggerFactory
         .CreateLogger("CommonCriterionSeeder");
     await CommonCriterionSeeder.SeedAsync(dbContext, logger);
 }
