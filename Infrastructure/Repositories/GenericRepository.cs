@@ -1,9 +1,7 @@
 ﻿using Application.Repository;
-using LinqKit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using System.Linq.Expressions;
-using System.Linq;
 
 namespace Infrastructure.Repositories
 {
@@ -48,7 +46,7 @@ namespace Infrastructure.Repositories
         {
             //IQueryable<T> query = _db;
 
-            var query = _db.AsQueryable().AsExpandable();
+            var query = _db.AsQueryable();
 
             if (filter != null)
             {
@@ -69,7 +67,7 @@ namespace Infrastructure.Repositories
 
         public async Task<int> CountAsync(Expression<Func<T, bool>>? filter = null)
         {
-            var query = _db.AsQueryable().AsExpandable();
+            var query = _db.AsQueryable();
             if (filter != null)
                 query = query.Where(filter);
             return await query.CountAsync();

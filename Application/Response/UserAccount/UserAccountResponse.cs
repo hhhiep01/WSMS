@@ -1,4 +1,3 @@
-using Application.Response.Organization;
 using Application.Response.Role;
 
 namespace Application.Response.UserAccount
@@ -9,7 +8,8 @@ namespace Application.Response.UserAccount
         public string? FullName { get; set; }
         public string? Email { get; set; }
         public RoleResponse? Role { get; set; }
-        public OrganizationResponse? Organization { get; set; }
+        public bool IsActive { get; set; }
+        public DateTime? LastLoginAt { get; set; }
         public bool MustChangePassword { get; set; }
         public DateTime? PasswordChangedAt { get; set; }
         public DateTime? CreatedDate { get; set; }
@@ -23,7 +23,8 @@ namespace Application.Response.UserAccount
                 FullName = user.FullName,
                 Email = user.Email,
                 Role = user.Role == null ? null : RoleResponse.FromEntity(user.Role),
-                Organization = user.Organization == null ? null : OrganizationResponse.FromEntity(user.Organization),
+                IsActive = user.IsActive,
+                LastLoginAt = user.LastLoginAt,
                 MustChangePassword = user.MustChangePassword,
                 PasswordChangedAt = user.PasswordChangedAt,
                 CreatedDate = user.CreatedDate,

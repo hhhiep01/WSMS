@@ -1,7 +1,6 @@
 using Application.CustomExceptions;
 using Application.Response;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json;
 using System.Net;
 
 namespace API.Middleware
@@ -122,7 +121,7 @@ namespace API.Middleware
             context.Response.StatusCode = (int)statusCode;
             context.Response.ContentType = "application/json";
             var response = new ApiResponse().SetApiResponse(statusCode, false, message);
-            await context.Response.WriteAsync(JsonConvert.SerializeObject(response));
+            await context.Response.WriteAsJsonAsync(response);
         }
     }
 }

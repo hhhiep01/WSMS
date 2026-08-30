@@ -38,18 +38,5 @@ namespace API.Controller
             return StatusCode((int)result.StatusCode, result);
         }
 
-        [HttpPost("verification")]
-        public async Task<IActionResult> Verification([FromBody] VerificationEmailRequest request)
-        {
-            var result = await _service.VerifyEmailAsync(request.UserId, request.VerificationCode);
-            return result.IsSuccess ? Ok(result) : BadRequest(result);
-        }
-
-        [HttpPost("resend-verification")]
-        public async Task<IActionResult> ResendVerification([FromQuery] Guid userId)
-        {
-            var result = await _service.ResendVerificationCodeAsync(userId);
-            return result.IsSuccess ? Ok(result) : BadRequest(result);
-        }
     }
 }

@@ -1,5 +1,6 @@
 using Application;
 using Application.Response;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Security.Claims;
 
@@ -27,6 +28,7 @@ namespace API.Middleware
             var userIdValue = context.User.FindFirstValue("UserId")
                 ?? context.User.FindFirstValue(ClaimTypes.NameIdentifier);
             var tokenVersionValue = context.User.FindFirstValue("TokenVersion");
+            var roleCode = context.User.FindFirstValue(ClaimTypes.Role);
 
             if (!Guid.TryParse(userIdValue, out var userId)
                 || !int.TryParse(tokenVersionValue, out var tokenVersion))
@@ -38,8 +40,17 @@ namespace API.Middleware
                 return;
             }
 
-            var account = await unitOfWork.UserAccounts.GetAsync(x => x.Id == userId);
-            if (account == null || account.IsDeleted || account.TokenVersion != tokenVersion)
+            var account = await unitOfWork.UserAccounts.GetAsync(
+                x => x.Id == userId,
+                query => query.Include(x => x.Role));
+            if (account == null
+                || account.IsDeleted
+                || !account.IsActive
+                || account.Role == null
+                || account.Role.IsDeleted
+                || !account.Role.IsActive
+                || !string.Equals(account.Role.Code, roleCode, StringComparison.OrdinalIgnoreCase)
+                || account.TokenVersion != tokenVersion)
             {
                 await WriteErrorAsync(
                     context,

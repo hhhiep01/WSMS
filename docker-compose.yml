@@ -1,9 +1,9 @@
-name: taskmanagement
+name: iwsms
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: taskmanagement-postgres
+    container_name: iwsms-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -12,18 +12,18 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - taskmanagement_pgdata:/var/lib/postgresql/data
+      - iwsms_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app_user -d app_db"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - taskmanagement-network
+      - iwsms-network
 
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: taskmanagement-pgadmin
+    container_name: iwsms-pgadmin
     restart: unless-stopped
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
@@ -31,19 +31,19 @@ services:
     ports:
       - "5051:80"
     volumes:
-      - taskmanagement_pgadmin_data:/var/lib/pgadmin
+      - iwsms_pgadmin_data:/var/lib/pgadmin
     depends_on:
       postgres:
         condition: service_healthy
     networks:
-      - taskmanagement-network
+      - iwsms-network
 
   backend:
     build:
       context: .
       dockerfile: Dockerfile
-    image: taskmanagement-be:local
-    container_name: taskmanagement-backend
+    image: iwsms-backend:local
+    container_name: iwsms-backend
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -60,32 +60,18 @@ services:
     ports:
       - "8081:8080"
     volumes:
-      - taskmanagement_uploads:/app/data/uploads
+      - iwsms_uploads:/app/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
     networks:
-      - taskmanagement-network
-
-  frontend:
-    build:
-      context: ../../TaskManagement-FE/Task-Management-FE
-      dockerfile: Dockerfile
-    image: taskmanagement-fe:local
-    container_name: taskmanagement-frontend
-    restart: unless-stopped
-    ports:
-      - "8080:80"
-    depends_on:
-      - backend
-    networks:
-      - taskmanagement-network
+      - iwsms-network
 
 volumes:
-  taskmanagement_pgdata:
-  taskmanagement_pgadmin_data:
-  taskmanagement_uploads:
+  iwsms_pgdata:
+  iwsms_pgadmin_data:
+  iwsms_uploads:
 
 networks:
-  taskmanagement-network:
+  iwsms-network:
     driver: bridge

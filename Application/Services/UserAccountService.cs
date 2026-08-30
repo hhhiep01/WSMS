@@ -37,9 +37,8 @@ namespace Application.Services
         {
             var response = new ApiResponse();
             var user = await _unitOfWork.UserAccounts.GetAsync(
-                x => x.Id == id,
-                query => query.Include(x => x.Role)
-                    .Include(x => x.Organization));
+                x => x.Id == id && !x.IsDeleted,
+                query => query.Include(x => x.Role));
 
             return user == null
                 ? response.SetNotFound(message: "User not found")
@@ -69,13 +68,10 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Password is required");
             }
 
-            if (!string.IsNullOrWhiteSpace(request.Email))
+            var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+            if (await _unitOfWork.UserAccounts.GetAsync(x => x.Email == normalizedEmail) != null)
             {
-                var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == request.Email);
-                if (existingUser != null)
-                {
-                    return response.SetBadRequest(message: "Email already exists");
-                }
+                return response.SetBadRequest(message: "Email already exists");
             }
 
             var roleCheck = await ValidateRoleAsync(request.RoleId);
@@ -84,13 +80,8 @@ namespace Application.Services
                 return roleCheck;
             }
 
-            var organizationCheck = await ValidateOrganizationAsync(request.OrganizationId);
-            if (organizationCheck != null)
-            {
-                return organizationCheck;
-            }
-
             var user = _mapper.Map<UserAccount>(request);
+            user.Email = normalizedEmail;
             PasswordHasher.CreateHash(request.Password, out var passwordHash, out var passwordSalt);
             user.PasswordHash = passwordHash;
             user.PasswordSalt = passwordSalt;
@@ -167,7 +158,7 @@ namespace Application.Services
         public async Task<ApiResponse> UpdateAsync(Guid id, UpdateUserAccountRequest request)
         {
             var response = new ApiResponse();
-            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id);
+            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id && !x.IsDeleted);
             if (user == null)
             {
                 return response.SetNotFound(message: "User not found");
@@ -175,11 +166,14 @@ namespace Application.Services
 
             if (!string.IsNullOrWhiteSpace(request.Email) && request.Email != user.Email)
             {
-                var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == request.Email);
+                var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+                var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == normalizedEmail);
                 if (existingUser != null)
                 {
                     return response.SetBadRequest(message: "Email already exists");
                 }
+
+                request.Email = normalizedEmail;
             }
 
             var roleCheck = await ValidateRoleAsync(request.RoleId);
@@ -188,13 +182,12 @@ namespace Application.Services
                 return roleCheck;
             }
 
-            var organizationCheck = await ValidateOrganizationAsync(request.OrganizationId);
-            if (organizationCheck != null)
-            {
-                return organizationCheck;
-            }
-
+            var wasActive = user.IsActive;
             _mapper.Map(request, user);
+            if (wasActive && !user.IsActive)
+            {
+                user.TokenVersion++;
+            }
             user.ModifiedDate = VietnamTime.Now;
             await _unitOfWork.SaveChangeAsync();
 
@@ -204,7 +197,7 @@ namespace Application.Services
         public async Task<ApiResponse> DeleteAsync(Guid id)
         {
             var response = new ApiResponse();
-            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id);
+            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == id && !x.IsDeleted);
             if (user == null)
             {
                 return response.SetNotFound(message: "User not found");
@@ -223,22 +216,10 @@ namespace Application.Services
                 return null;
             }
 
-            var role = await _unitOfWork.Roles.GetAsync(x => x.Id == roleId.Value);
+            var role = await _unitOfWork.Roles.GetAsync(
+                x => x.Id == roleId.Value && !x.IsDeleted && x.IsActive);
             return role == null
-                ? new ApiResponse().SetBadRequest(message: "Role not found")
-                : null;
-        }
-
-        private async Task<ApiResponse?> ValidateOrganizationAsync(Guid? organizationId)
-        {
-            if (!organizationId.HasValue)
-            {
-                return null;
-            }
-
-            var organization = await _unitOfWork.Organizations.GetAsync(x => x.Id == organizationId.Value);
-            return organization == null
-                ? new ApiResponse().SetBadRequest(message: "Organization not found")
+                ? new ApiResponse().SetBadRequest(message: "Active role not found")
                 : null;
         }
 

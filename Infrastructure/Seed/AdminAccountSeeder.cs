@@ -10,6 +10,7 @@ namespace Infrastructure.Seed
         private const string AdminEmail = "admin@gmail.com";
         private const string AdminPassword = "admin";
         private const string AdminRoleCode = "ADMIN";
+        private const string UserRoleCode = "USER";
 
         public static async Task SeedAsync(
             AppDbContext context,
@@ -17,6 +18,29 @@ namespace Infrastructure.Seed
             CancellationToken cancellationToken = default)
         {
             var now = VietnamTime.Now;
+            var userRole = await context.Roles
+                .FirstOrDefaultAsync(x => x.Code == UserRoleCode, cancellationToken);
+
+            if (userRole == null)
+            {
+                await context.Roles.AddAsync(new Role
+                {
+                    Id = Guid.NewGuid(),
+                    Code = UserRoleCode,
+                    Name = "User",
+                    Description = "Default application user",
+                    IsActive = true,
+                    IsDeleted = false,
+                    CreatedDate = now
+                }, cancellationToken);
+            }
+            else if (userRole.IsDeleted || !userRole.IsActive)
+            {
+                userRole.IsDeleted = false;
+                userRole.IsActive = true;
+                userRole.ModifiedDate = now;
+            }
+
             var adminRole = await context.Roles
                 .FirstOrDefaultAsync(
                     x => x.Code == AdminRoleCode,
@@ -29,15 +53,18 @@ namespace Infrastructure.Seed
                     Id = Guid.NewGuid(),
                     Code = AdminRoleCode,
                     Name = "Administrator",
+                    Description = "System administrator",
+                    IsActive = true,
                     IsDeleted = false,
                     CreatedDate = now
                 };
 
                 await context.Roles.AddAsync(adminRole, cancellationToken);
             }
-            else if (adminRole.IsDeleted)
+            else if (adminRole.IsDeleted || !adminRole.IsActive)
             {
                 adminRole.IsDeleted = false;
+                adminRole.IsActive = true;
                 adminRole.ModifiedDate = now;
             }
 
@@ -64,6 +91,7 @@ namespace Infrastructure.Seed
                     RoleId = adminRole.Id,
                     MustChangePassword = false,
                     TokenVersion = 0,
+                    IsActive = true,
                     IsDeleted = false,
                     CreatedDate = now
                 };
@@ -86,6 +114,7 @@ namespace Infrastructure.Seed
                 adminAccount.RoleId = adminRole.Id;
                 adminAccount.MustChangePassword = false;
                 adminAccount.TokenVersion++;
+                adminAccount.IsActive = true;
                 adminAccount.IsDeleted = false;
                 adminAccount.ModifiedDate = now;
 
@@ -93,9 +122,10 @@ namespace Infrastructure.Seed
                     "Existing account {AdminEmail} was reassigned to the ADMIN role.",
                     AdminEmail);
             }
-            else if (adminAccount.IsDeleted)
+            else if (adminAccount.IsDeleted || !adminAccount.IsActive)
             {
                 adminAccount.IsDeleted = false;
+                adminAccount.IsActive = true;
                 adminAccount.ModifiedDate = now;
                 logger.LogInformation("Default ADMIN account {AdminEmail} was reactivated.", AdminEmail);
             }

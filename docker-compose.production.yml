@@ -1,30 +1,30 @@
-name: taskmanagement-production
+name: iwsms-production
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: taskmanagement-production-postgres
+    container_name: iwsms-production-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - taskmanagement_prod_pgdata:/var/lib/postgresql/data
+      - iwsms_prod_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - taskmanagement-production-network
+      - iwsms-production-network
 
   backend:
     build:
       context: .
       dockerfile: Dockerfile
-    image: taskmanagement-be:production
-    container_name: taskmanagement-production-backend
+    image: iwsms-backend:production
+    container_name: iwsms-production-backend
     restart: unless-stopped
     expose:
       - "8080"
@@ -41,34 +41,20 @@ services:
       AllowedHosts: ${BACKEND_ALLOWED_HOSTS}
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN}
     volumes:
-      - taskmanagement_prod_uploads:/app/data/uploads
+      - iwsms_prod_uploads:/app/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
     networks:
-      - taskmanagement-production-network
-
-  frontend:
-    build:
-      context: ../frontend
-      dockerfile: Dockerfile
-    image: taskmanagement-fe:production
-    container_name: taskmanagement-production-frontend
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:80"
-    depends_on:
-      - backend
-    networks:
-      - taskmanagement-production-network
+      - iwsms-production-network
 
 volumes:
-  taskmanagement_prod_pgdata:
-    name: taskmanagement_prod_pgdata
-  taskmanagement_prod_uploads:
-    name: taskmanagement_prod_uploads
+  iwsms_prod_pgdata:
+    name: iwsms_prod_pgdata
+  iwsms_prod_uploads:
+    name: iwsms_prod_uploads
 
 networks:
-  taskmanagement-production-network:
-    name: taskmanagement-production-network
+  iwsms-production-network:
+    name: iwsms-production-network
     driver: bridge

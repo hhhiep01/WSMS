@@ -15,13 +15,13 @@ namespace Infrastructure.Repositories
         {
             var search = request.Search?.Trim().ToLower();
             var query = _db.AsNoTracking()
-                .Where(x => (!request.RoleId.HasValue || x.RoleId == request.RoleId)
-                    && (!request.OrganizationId.HasValue || x.OrganizationId == request.OrganizationId)
+                .Where(x => !x.IsDeleted
+                    && (!request.RoleId.HasValue || x.RoleId == request.RoleId)
+                    && (!request.IsActive.HasValue || x.IsActive == request.IsActive)
                     && (string.IsNullOrEmpty(search)
                         || (x.FullName != null && x.FullName.ToLower().Contains(search))
-                        || (x.Email != null && x.Email.ToLower().Contains(search))))
+                        || x.Email.ToLower().Contains(search)))
                 .Include(x => x.Role)
-                .Include(x => x.Organization)
                 .OrderBy(x => x.FullName)
                 .ThenBy(x => x.Id);
 

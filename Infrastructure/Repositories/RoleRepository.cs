@@ -15,9 +15,11 @@ namespace Infrastructure.Repositories
         {
             var search = request.Search?.Trim().ToLower();
             var query = _db.AsNoTracking()
-                .Where(x => string.IsNullOrEmpty(search)
-                    || x.Code.ToLower().Contains(search)
-                    || x.Name.ToLower().Contains(search))
+                .Where(x => !x.IsDeleted
+                    && (!request.IsActive.HasValue || x.IsActive == request.IsActive)
+                    && (string.IsNullOrEmpty(search)
+                        || x.Code.ToLower().Contains(search)
+                        || x.Name.ToLower().Contains(search)))
                 .OrderBy(x => x.Name)
                 .ThenBy(x => x.Id);
 

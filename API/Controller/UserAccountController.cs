@@ -7,6 +7,7 @@ namespace API.Controller
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Roles = "ADMIN")]
     public class UserAccountController : ControllerBase
     {
         private readonly IUserAccountService _service;
@@ -30,7 +31,6 @@ namespace API.Controller
             return result.IsSuccess ? Ok(result) : NotFound(result);
         }
 
-        [Authorize(Roles = "ADMIN")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateUserAccountRequest request)
         {
@@ -38,7 +38,6 @@ namespace API.Controller
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }
 
-        [Authorize(Roles = "ADMIN")]
         [HttpPost("{userId:guid}/reset-password")]
         public async Task<IActionResult> ResetPassword(
             Guid userId,

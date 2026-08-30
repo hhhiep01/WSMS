@@ -10,12 +10,12 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Net;
-using System.Security.Cryptography;
 
 namespace Application.Services
 {
     public class AuthService : IAuthService
     {
+        private const string DefaultRoleCode = "USER";
         private readonly IUnitOfWork _unitOfWork;
         private readonly AppSetting _appSettings;
         private readonly IClaimService _claimService;
@@ -39,24 +39,36 @@ namespace Application.Services
                 return response.SetBadRequest(message: "Confirm password is wrong");
             }
 
-            var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == userRequest.Email);
+            var normalizedEmail = userRequest.Email.Trim().ToLowerInvariant();
+            var existingUser = await _unitOfWork.UserAccounts.GetAsync(x => x.Email == normalizedEmail);
             if (existingUser != null)
             {
                 return response.SetBadRequest(message: "The email address is already registered");
             }
 
+            Role? role;
             if (userRequest.RoleId.HasValue)
             {
-                var role = await _unitOfWork.Roles.GetAsync(x => x.Id == userRequest.RoleId.Value);
+                role = await _unitOfWork.Roles.GetAsync(
+                    x => x.Id == userRequest.RoleId.Value && !x.IsDeleted && x.IsActive);
                 if (role == null)
                 {
                     return response.SetBadRequest(message: "Role not found");
                 }
 
-                if (!string.Equals(role.Code, "NV", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(role.Code, DefaultRoleCode, StringComparison.OrdinalIgnoreCase))
                 {
                     return response.SetBadRequest(
-                        message: "Public registration only supports the NV role");
+                        message: $"Public registration only supports the {DefaultRoleCode} role");
+                }
+            }
+            else
+            {
+                role = await _unitOfWork.Roles.GetAsync(
+                    x => x.Code == DefaultRoleCode && !x.IsDeleted && x.IsActive);
+                if (role == null)
+                {
+                    return response.SetBadRequest(message: "Default user role is not configured");
                 }
             }
 
@@ -66,9 +78,10 @@ namespace Application.Services
             {
                 PasswordHash = passwordHash,
                 PasswordSalt = passwordSalt,
-                Email = userRequest.Email,
-                FullName = userRequest.FullName,
-                RoleId = userRequest.RoleId,
+                Email = normalizedEmail,
+                FullName = userRequest.FullName.Trim(),
+                RoleId = role.Id,
+                IsActive = true,
                 MustChangePassword = false,
                 PasswordChangedAt = null,
                 TokenVersion = 0
@@ -77,37 +90,28 @@ namespace Application.Services
             await _unitOfWork.UserAccounts.AddAsync(user);
             await _unitOfWork.SaveChangeAsync();
 
-            var verificationCode = GenerateVerificationCode();
-            var emailVerification = new EmailVerification
-            {
-                UserId = user.Id,
-                VerificationCode = verificationCode,
-                ExpiresAt = VietnamTime.Now.AddMinutes(30),
-                IsUsed = false
-            };
-
-            await _unitOfWork.EmailVerifications.AddAsync(emailVerification);
-            await _unitOfWork.SaveChangeAsync();
-
-            return response.SetOk(new
-            {
-                user.Id,
-                verificationCode
-            });
+            return response.SetOk(new { user.Id });
         }
 
         public async Task<ApiResponse> LoginAsync(LoginRequest request)
         {
             var response = new ApiResponse();
+            var normalizedEmail = request.UserEmail.Trim().ToLowerInvariant();
             var account = await _unitOfWork.UserAccounts.GetAsync(
-                x => x.Email == request.UserEmail && !x.IsDeleted,
+                x => x.Email == normalizedEmail && !x.IsDeleted && x.IsActive,
                 query => query.Include(x => x.Role));
 
             if (account == null
+                || account.Role == null
+                || account.Role.IsDeleted
+                || !account.Role.IsActive
                 || !PasswordHasher.Verify(request.Password, account.PasswordHash, account.PasswordSalt))
             {
                 return response.SetBadRequest(message: "Email or password is wrong");
             }
+
+            account.LastLoginAt = VietnamTime.Now;
+            await _unitOfWork.SaveChangeAsync();
 
             return response.SetOk(new LoginResponse
             {
@@ -186,66 +190,6 @@ namespace Application.Services
             return response.SetOk("Change password successfully");
         }
 
-        public async Task<ApiResponse> VerifyEmailAsync(Guid userId, string verificationCode)
-        {
-            var response = new ApiResponse();
-            var verificationRecord = await _unitOfWork.EmailVerifications.GetAsync(
-                x => x.UserId == userId && x.VerificationCode == verificationCode && !x.IsUsed);
-
-            if (verificationRecord == null)
-            {
-                return response.SetBadRequest(message: "Invalid or expired verification code");
-            }
-
-            if (verificationRecord.ExpiresAt < VietnamTime.Now)
-            {
-                return response.SetBadRequest(message: "The verification code has expired");
-            }
-
-            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == userId);
-            if (user == null)
-            {
-                return response.SetBadRequest(message: "User not found");
-            }
-
-            verificationRecord.IsUsed = true;
-            await _unitOfWork.SaveChangeAsync();
-
-            return response.SetOk("Email verified successfully");
-        }
-
-        public async Task<ApiResponse> ResendVerificationCodeAsync(Guid userId)
-        {
-            var response = new ApiResponse();
-            var user = await _unitOfWork.UserAccounts.GetAsync(x => x.Id == userId);
-            if (user == null)
-            {
-                return response.SetBadRequest(message: "User not found");
-            }
-
-            var oldCodes = await _unitOfWork.EmailVerifications.GetAllAsync(x => x.UserId == userId && !x.IsUsed);
-            foreach (var code in oldCodes)
-            {
-                code.IsUsed = true;
-            }
-
-            var newCode = GenerateVerificationCode();
-            await _unitOfWork.EmailVerifications.AddAsync(new EmailVerification
-            {
-                UserId = userId,
-                VerificationCode = newCode,
-                ExpiresAt = VietnamTime.Now.AddMinutes(30),
-                IsUsed = false
-            });
-            await _unitOfWork.SaveChangeAsync();
-
-            return response.SetOk(new
-            {
-                userId,
-                verificationCode = newCode
-            });
-        }
-
         private string CreateToken(UserAccount user)
         {
             var fullName = user.FullName ?? string.Empty;
@@ -273,9 +217,5 @@ namespace Application.Services
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
 
-        private static string GenerateVerificationCode()
-        {
-            return RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-        }
     }
 }

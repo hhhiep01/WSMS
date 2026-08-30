@@ -5,7 +5,7 @@ using Application.Interface;
 using Application.MyMapper;
 using Application.Response;
 using Application.Services;
-using Application.Validator.Query;
+using Application.Validator.UserAccount;
 using AutoMapper;
 using Domain;
 using FluentValidation.AspNetCore;
@@ -16,7 +16,6 @@ using Infrastructure.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.Filters;
@@ -32,6 +31,12 @@ var configuration = builder.Configuration.Get<AppSetting>()
 if (string.IsNullOrWhiteSpace(configuration.SecretToken.Value))
 {
     throw new InvalidOperationException("SecretToken:Value must be configured.");
+}
+
+if (Encoding.UTF8.GetByteCount(configuration.SecretToken.Value) < 64)
+{
+    throw new InvalidOperationException(
+        "SecretToken:Value must contain at least 64 UTF-8 bytes for HMAC-SHA512.");
 }
 
 if (string.IsNullOrWhiteSpace(configuration.SecretToken.Issuer))
@@ -61,7 +66,12 @@ if (builder.Environment.IsProduction() && allowedCorsOrigins.Length == 0)
         "Cors:AllowedOrigins must contain at least one origin in Production.");
 }
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: true));
+        options.JsonSerializerOptions.Converters.Add(new DateTimeConverterWithVietnamTimeZone());
+    });
 builder.Services.AddHealthChecks();
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
@@ -81,7 +91,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 });
 
 builder.Services.AddFluentValidationAutoValidation();
-builder.Services.AddValidatorsFromAssemblyContaining<OrganizationQueryRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<UserRegisterRequestValidator>();
 builder.Services.Configure<FileStorageOptions>(builder.Configuration.GetSection("FileStorage"));
 
 var dbConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -96,8 +106,6 @@ if (string.IsNullOrWhiteSpace(dbConnectionString))
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     options.UseNpgsql(dbConnectionString);
-    options.ConfigureWarnings(warnings =>
-        warnings.Ignore(CoreEventId.NavigationBaseIncludeIgnored));
 });
 
 builder.Services.AddCors(options =>
@@ -113,6 +121,12 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 builder.Services.AddSwaggerGen(opt =>
 {
+    opt.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "IWSMS API",
+        Version = "v1",
+        Description = "Inland Waterway Signal Management System backend API"
+    });
     opt.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
     {
         Description = "Standard Authorization (\"bearer {token}\" )",
@@ -156,30 +170,10 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IClaimService, ClaimService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
-builder.Services.AddScoped<IOrganizationService, OrganizationService>();
-builder.Services.AddScoped<IEvaluationPeriodService, EvaluationPeriodService>();
-builder.Services.AddScoped<IWorkCategoryService, WorkCategoryService>();
-builder.Services.AddScoped<IWorkTemplateService, WorkTemplateService>();
-builder.Services.AddScoped<ITaskService, TaskService>();
-builder.Services.AddScoped<ITaskEvidenceService, TaskEvidenceService>();
-builder.Services.AddScoped<ITaskEvaluationService, TaskEvaluationService>();
-builder.Services.AddScoped<ICommonCriterionService, CommonCriterionService>();
-builder.Services.AddScoped<ISelfEvaluationService, SelfEvaluationService>();
-builder.Services.AddScoped<IPeriodResultService, PeriodResultService>();
-builder.Services.AddScoped<IPeriodReviewService, PeriodReviewService>();
-builder.Services.AddScoped<IReportExportService, ReportExportService>();
-builder.Services.AddScoped<IPersonalDashboardService, PersonalDashboardService>();
+builder.Services.AddScoped<IRouteService, RouteService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: true));
-        options.JsonSerializerOptions.Converters.Add(new DateTimeConverterWithVietnamTimeZone());
-    });
-
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
@@ -191,9 +185,6 @@ using (var scope = app.Services.CreateScope())
     var adminLogger = loggerFactory.CreateLogger("AdminAccountSeeder");
     await AdminAccountSeeder.SeedAsync(dbContext, adminLogger);
 
-    var logger = loggerFactory
-        .CreateLogger("CommonCriterionSeeder");
-    await CommonCriterionSeeder.SeedAsync(dbContext, logger);
 }
 
 if (app.Environment.IsDevelopment())

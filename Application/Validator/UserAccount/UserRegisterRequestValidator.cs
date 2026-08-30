@@ -7,6 +7,19 @@ namespace Application.Validator.UserAccount
     {
         public UserRegisterRequestValidator()
         {
+            RuleFor(x => x.Email)
+                .NotEmpty()
+                .EmailAddress()
+                .MaximumLength(255);
+
+            RuleFor(x => x.FullName)
+                .NotEmpty()
+                .MaximumLength(100);
+
+            RuleFor(x => x.RoleId)
+                .Must(id => !id.HasValue || id.Value != Guid.Empty)
+                .WithMessage("RoleId must be a valid identifier.");
+
             RuleFor(x => x.Password)
                 .ApplyPasswordPolicy();
 

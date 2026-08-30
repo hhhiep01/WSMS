@@ -7,7 +7,6 @@ namespace Application.Validator.Query
         public UserAccountQueryRequestValidator()
         {
             ValidateOptionalId(x => x.RoleId);
-            ValidateOptionalId(x => x.OrganizationId);
         }
     }
 }
