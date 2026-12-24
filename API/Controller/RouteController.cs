@@ -7,7 +7,7 @@ namespace API.Controller;
 
 [Route("api/routes")]
 [ApiController]
-[Authorize(Roles = "ADMIN")]
+[Authorize(Roles = "ADMIN,USER")]
 public class RouteController : ControllerBase
 {
     private readonly IRouteService _service;
@@ -32,6 +32,7 @@ public class RouteController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Create([FromBody] CreateRouteRequest request)
     {
         var result = await _service.CreateAsync(request);
@@ -39,6 +40,7 @@ public class RouteController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateRouteRequest request)
     {
         var result = await _service.UpdateAsync(id, request);
@@ -46,6 +48,7 @@ public class RouteController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Delete(Guid id)
     {
         var result = await _service.DeleteAsync(id);

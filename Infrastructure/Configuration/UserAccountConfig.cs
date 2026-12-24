@@ -28,7 +28,8 @@ namespace Infrastructure.Configuration
                 .IsRequired();
 
             builder.Property(x => x.PasswordChangedAt)
-                .HasColumnName("password_changed_at");
+                .HasColumnName("password_changed_at")
+                .HasColumnType("timestamp with time zone");
 
             builder.Property(x => x.IsActive)
                 .HasColumnName("is_active")
@@ -36,7 +37,14 @@ namespace Infrastructure.Configuration
                 .IsRequired();
 
             builder.Property(x => x.LastLoginAt)
-                .HasColumnName("last_login_at");
+                .HasColumnName("last_login_at")
+                .HasColumnType("timestamp with time zone");
+
+            builder.Property(x => x.CreatedDate)
+                .HasColumnType("timestamp with time zone");
+
+            builder.Property(x => x.ModifiedDate)
+                .HasColumnType("timestamp with time zone");
 
             builder.Property(x => x.TokenVersion)
                 .HasColumnName("token_version")

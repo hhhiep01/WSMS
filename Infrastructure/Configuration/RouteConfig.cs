@@ -27,6 +27,12 @@ public class RouteConfig : IEntityTypeConfiguration<Route>
             .HasDefaultValue(true)
             .IsRequired();
 
+        builder.Property(x => x.CreatedDate)
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(x => x.ModifiedDate)
+            .HasColumnType("timestamp with time zone");
+
         builder.HasIndex(x => x.RouteCode)
             .IsUnique();
     }

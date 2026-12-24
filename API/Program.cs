@@ -1,3 +1,4 @@
+using API;
 using API.Middleware;
 using Application;
 using Application.Common;
@@ -23,7 +24,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-var builder = WebApplication.CreateBuilder(args);
+var excelSeedCommand = SeedExcelCommand.Parse(args);
+var builder = WebApplication.CreateBuilder(excelSeedCommand.HostArguments);
 
 var configuration = builder.Configuration.Get<AppSetting>()
     ?? throw new InvalidOperationException("Application configuration is invalid.");
@@ -135,6 +137,8 @@ builder.Services.AddSwaggerGen(opt =>
         Type = SecuritySchemeType.ApiKey
     });
     opt.OperationFilter<SecurityRequirementsOperationFilter>();
+    opt.OperationFilter<RepairReportOperationFilter>();
+    opt.OperationFilter<DamageCauseOperationFilter>();
 });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -171,11 +175,58 @@ builder.Services.AddScoped<IClaimService, ClaimService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
 builder.Services.AddScoped<IRouteService, RouteService>();
+builder.Services.AddScoped<IAssetTypeService, AssetTypeService>();
+builder.Services.AddScoped<IComponentTypeService, ComponentTypeService>();
+builder.Services.AddScoped<IAssetService, AssetService>();
+builder.Services.AddScoped<IAssetComponentService, AssetComponentService>();
+builder.Services.AddScoped<IMaintenancePeriodService, MaintenancePeriodService>();
+builder.Services.AddScoped<IRepairActionService, RepairActionService>();
+builder.Services.AddScoped<IPriceItemService, PriceItemService>();
+builder.Services.AddScoped<IDocumentService, DocumentService>();
+builder.Services.AddScoped<IRepairRecordService, RepairRecordService>();
+builder.Services.AddScoped<IRepairReportService, RepairReportService>();
+builder.Services.AddScoped<IRepairReportWorkbookWriter, RepairReportWorkbookWriter>();
+builder.Services.AddScoped<IDamageCauseService, DamageCauseService>();
+builder.Services.AddScoped<IExcelMasterDataSeeder, ExcelMasterDataSeeder>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
 builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
+
+if (excelSeedCommand.Requested)
+{
+    try
+    {
+        using var seedScope = app.Services.CreateScope();
+        var seeder = seedScope.ServiceProvider.GetRequiredService<IExcelMasterDataSeeder>();
+        var workbookPath = excelSeedCommand.ResolveWorkbookPath(app.Environment.ContentRootPath);
+        var report = await seeder.SeedAsync(new(
+            workbookPath,
+            SeedExcelCommand.WorksheetName,
+            app.Environment.EnvironmentName,
+            excelSeedCommand.Reset,
+            excelSeedCommand.DryRun));
+        SeedExcelCommand.PrintReport(report);
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine("Excel master-data seed failed.");
+        Console.Error.WriteLine(exception.Message);
+        try
+        {
+            app.Logger.LogError(exception, "Excel master-data seed failed.");
+        }
+        catch
+        {
+            // The CLI error and exit code must survive a failing platform log provider.
+        }
+
+        Environment.ExitCode = 1;
+    }
+
+    return;
+}
 
 using (var scope = app.Services.CreateScope())
 {
@@ -193,6 +244,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRouting();
 app.UseCors("ConfiguredCors");
 app.UseMiddleware<ValidationMiddleware>();
 app.UseMiddleware<ExceptionMiddleware>();
